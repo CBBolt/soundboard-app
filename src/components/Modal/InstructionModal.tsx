@@ -1,159 +1,65 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 
 import Modal from "./Modal";
 import QuestionIcon from "../../icons/QuestionIcon";
-import { useTutorial } from "../../tutorial/TutorialContext";
+import MusicNoteIcon from "../../icons/MusicNoteIcon";
+import SoundboardIcon from "../../icons/SoundboardIcon";
+import TagIcon from "../../icons/TagIcon";
+import OverlayIcon from "../../icons/OverlayIcon";
+import { useTutorial } from "../../tutorial/tutorialStore";
 import {
   boards,
   overlay,
   tags,
-  vmSetup,
-  vmUse,
   sounds,
 } from "../../tutorial/tutorials/tutorialSteps";
 
+import styles from "./_styles/InstructionModal.module.css";
+
 type Props = {
-  VBDetected: VBDetected;
   show: boolean;
   onClose: () => void;
 };
 
-export default function InstructionModal({ VBDetected, show, onClose }: Props) {
-  const [curTab, setCurTab] = useState<"START" | "VOICE">("START");
-  const { startFlow } = useTutorial();
+const tutorials: {
+  id: string;
+  label: string;
+  description: string;
+  icon: ReactNode;
+  flow: typeof sounds;
+}[] = [
+  {
+    id: "sounds",
+    label: "Sounds",
+    description: "Add, play and edit the sounds in your library.",
+    icon: <MusicNoteIcon className="icon fill" />,
+    flow: sounds,
+  },
+  {
+    id: "boards",
+    label: "Boards",
+    description: "Arrange sounds into boards for the overlay.",
+    icon: <SoundboardIcon className="icon stroke" />,
+    flow: boards,
+  },
+  {
+    id: "tags",
+    label: "Tags",
+    description: "Group sounds with tags so they're quick to find.",
+    icon: <TagIcon className="icon stroke" />,
+    flow: tags,
+  },
+  {
+    id: "overlay",
+    label: "Overlay",
+    description: "Play sounds from a small window on top of other apps.",
+    icon: <OverlayIcon className="icon fill" />,
+    flow: overlay,
+  },
+];
 
-  const renderInstructions = () => {
-    switch (curTab) {
-      case "START":
-        return (
-          <div>
-            <h2>Tutorials</h2>
-            <ul>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(sounds, "sounds");
-                  }}
-                >
-                  Sounds
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(boards, "boards");
-                  }}
-                >
-                  Boards
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(tags, "tags");
-                  }}
-                >
-                  Tags
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(vmSetup, "vmSetup");
-                  }}
-                >
-                  VoiceMeeter Setup
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(vmUse, "vmUse");
-                  }}
-                >
-                  VoiceMeeter Toggle
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => {
-                    onClose();
-                    startFlow(overlay, "overlay");
-                  }}
-                >
-                  Overlay
-                </button>
-              </li>
-            </ul>
-          </div>
-        );
-      case "VOICE":
-        return (
-          <div data-tour="vm-instructions">
-            <ol>
-              <li>
-                Install VoiceMeeter and VB Cable:
-                <ol type="a">
-                  <li>
-                    <a
-                      target="_blank"
-                      href="https://vb-audio.com/Voicemeeter/index.htm"
-                    >
-                      VoiceMeeter
-                    </a>
-                  </li>
-                  <li>
-                    <a target="_blank" href="https://vb-audio.com/Cable/">
-                      VB Cable
-                    </a>
-                  </li>
-                  <li>
-                    If the links don't work, you can go to the official website:{" "}
-                    <a target="_blank" href="https://vb-audio.com/index.htm">
-                      VB Audio
-                    </a>{" "}
-                    &gt; Audio Apps
-                  </li>
-                </ol>
-              </li>
-              <li>Restart your computer</li>
-              {!VBDetected.voicemeeter ? (
-                <li>Come back here after you restart to continue</li>
-              ) : (
-                <li>
-                  Open the sound panel to disable unneeded devices:
-                  <button
-                    data-tour="sound-panel-btn"
-                    onClick={async () => window.electronAPI.disableVBAudio()}
-                    style={{ marginLeft: 10 }}
-                  >
-                    Open Sound Panel
-                  </button>
-                  <br />
-                  <ol type="a">
-                    <li>
-                      In <strong>Playback</strong> tab disable all VoiceMeeter
-                      Devices (right click &gt; disable) until just{" "}
-                      <strong>Voicemeeter In 1</strong> is enabled
-                    </li>
-                    <li>
-                      In <strong>Recording</strong> tab disable all VoiceMeeter
-                      Devices (right click &gt; disable) until just{" "}
-                      <strong>Voicemeeter Out B1</strong> is enabled
-                    </li>
-                  </ol>
-                </li>
-              )}
-            </ol>
-          </div>
-        );
-    }
-  };
+export default function InstructionModal({ show, onClose }: Props) {
+  const startFlow = useTutorial((s) => s.startFlow);
 
   return (
     <Modal
@@ -162,48 +68,43 @@ export default function InstructionModal({ VBDetected, show, onClose }: Props) {
       header={
         <>
           <QuestionIcon className="icon fill" />
-          <h2>Setup</h2>
+          <h2>Help</h2>
+        </>
+      }
+      footer={
+        <>
+          <span className={`muted ${styles.version}`}>
+            Soundboard v{__APP_VERSION__}
+          </span>
+          <button className="ghost" onClick={onClose}>
+            Close
+          </button>
         </>
       }
     >
-      <div data-tour="help-menu">
-        <div className="flex-gap">
-          <button
-            style={{
-              background:
-                curTab === "START"
-                  ? "oklch(from var(--base-color) l calc(c * 0.8) h"
-                  : "",
-            }}
-            onClick={() => setCurTab("START")}
-          >
-            Start Here
-          </button>
-          <button
-            data-tour="vm-setup-btn"
-            style={{
-              background:
-                curTab === "VOICE"
-                  ? "oklch(from var(--base-color) l calc(c * 0.8) h"
-                  : "",
-            }}
-            onClick={() => setCurTab("VOICE")}
-          >
-            VoiceMeeter Setup
-          </button>
-        </div>
-
-        {(VBDetected.vbCable || VBDetected.voicemeeter) && (
-          <div className="panel">
-            {VBDetected.vbCable && <div>VB Cable Installed!</div>}
-            {VBDetected.voicemeeter && <div>VoiceMeeter Installed!</div>}
-          </div>
-        )}
-
-        <div className="seperator" />
-
-        <div style={{ textAlign: "left", maxHeight: 400, overflowY: "auto" }}>
-          {renderInstructions()}
+      <div className={styles.body}>
+        <p className="muted">
+          Pick a tutorial and it will walk you through that part of the app.
+        </p>
+        <div className={styles.grid}>
+          {tutorials.map((t) => (
+            <div key={t.id} className={styles.card}>
+              <div className={styles.icon}>{t.icon}</div>
+              <div className={styles.text}>
+                <h3>{t.label}</h3>
+                <p className="muted">{t.description}</p>
+              </div>
+              <button
+                className={styles.start}
+                onClick={() => {
+                  onClose();
+                  startFlow(t.flow, t.id);
+                }}
+              >
+                Start
+              </button>
+            </div>
+          ))}
         </div>
       </div>
     </Modal>

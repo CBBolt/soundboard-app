@@ -1,90 +1,80 @@
-import { useEffect, useState } from "react";
-import RadialControl from "./RadialControl";
+import { useState } from "react";
+
+import { useViewport } from "../../../useViewport";
+
+import RadialHub from "./RadialHub";
 import RadialSound from "./RadialSound";
 
 type RadialLayoutProps = {
   settings: Settings;
   sounds: (Sound | null)[];
-  hexagon?: boolean;
 };
 
-export default function RadialLayout({
-  settings,
-  sounds,
-  hexagon = false,
-}: RadialLayoutProps) {
-  const MAX_RING_SIZE = hexagon ? 6 : 8;
-  const [ring, setRing] = useState(0);
+// Sounds per page. Sizes are worked out for a full ring of this many, so a
+// page with fewer sounds looks the same, just with wider gaps.
+const PER_PAGE = 8;
+// Room under each circle for its name label, and around the window edge.
+const LABEL_SPACE = 30;
+const EDGE = 8;
 
-  const [viewport, setViewport] = useState({
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
+// Circle size, orbit radius and hub size that fit a ring of 8 in the window.
+function ringGeometry(width: number, height: number) {
+  const half = Math.min(width, height) / 2;
+  const room = half - LABEL_SPACE - EDGE; // orbit + half a circle must fit
 
-  useEffect(() => {
-    const handleResize = () => {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
+  // Neighbours on a ring of 8 are 2·r·sin(π/8) apart; keep a gap between them,
+  // wide enough for a name label and a hotkey badge.
+  const spacing = 2 * Math.sin(Math.PI / PER_PAGE);
+  const fitsRing = (room * spacing - 24) / (1 + spacing / 2);
 
-    window.addEventListener("resize", handleResize);
+  const sound = Math.max(28, Math.min(110, half * 0.28, fitsRing));
+  const orbit = room - sound / 2;
 
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
+  // The hub fills the middle, leaving a gap before the sounds start.
+  const hub = Math.max(96, Math.min(sound * 2, (orbit - sound / 2 - 16) * 2));
 
-  useEffect(() => {
-    const maxRing = Math.max(0, Math.ceil(sounds.length / MAX_RING_SIZE) - 1);
+  return { sound, orbit, hub };
+}
 
-    setRing((current) => Math.min(current, maxRing));
-  }, [sounds.length]);
+export default function RadialLayout({ settings, sounds }: RadialLayoutProps) {
+  const { width, height } = useViewport();
+  const [rawPage, setPage] = useState(0);
 
-  const ringCount = Math.max(1, Math.ceil(sounds.length / MAX_RING_SIZE));
+  const pageCount = Math.max(1, Math.ceil(sounds.length / PER_PAGE));
+  // Clamp during render so removing sounds never leaves an empty page selected.
+  const page = Math.min(rawPage, pageCount - 1);
+  const visible = sounds.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
 
-  const visibleSounds = sounds.slice(
-    ring * MAX_RING_SIZE,
-    (ring + 1) * MAX_RING_SIZE,
-  );
-
-  // Layout sizing
-  const viewportSize = Math.min(viewport.width, viewport.height);
-
-  const controlSize = viewportSize * 0.35;
-  const controlRadius = controlSize / 2;
-
-  const soundSize = Math.max(24, controlSize * 0.22);
-
-  const orbitRadius = controlRadius + soundSize * 2;
+  const { sound: soundSize, orbit, hub } = ringGeometry(width, height);
 
   return (
     <>
-      <RadialControl
-        settings={settings}
-        size={controlSize}
-        ring={{ count: ringCount, cur: ring }}
-        onPrev={() => setRing((r) => r - 1)}
-        onNext={() => setRing((r) => r + 1)}
-        hexagon={hexagon}
+      <RadialHub
+        size={hub}
+        stopHotkey={settings.stopHotkey}
+        page={page}
+        pageCount={pageCount}
+        onPage={setPage}
       />
 
-      {visibleSounds.map((sound, index) => {
-        const angle = (index / visibleSounds.length) * Math.PI * 2;
-
-        const x = Math.cos(angle) * orbitRadius;
-
-        const y = Math.sin(angle) * orbitRadius;
-
+      {visible.map((sound, index) => {
+        // Start at 12 o'clock and go clockwise.
+        const angle = (index / visible.length) * Math.PI * 2 - Math.PI / 2;
+        const x = Math.cos(angle) * orbit;
+        // Narrow enough to clear the neighbours and stay inside the window.
+        const labelWidth = Math.min(
+          soundSize * 1.9,
+          orbit * 0.8,
+          2 * (width / 2 - Math.abs(x) - EDGE),
+        );
         return (
           <RadialSound
-            key={`${sound?.id ?? index}-${index}`}
+            key={`${page}-${index}-${sound?.id ?? "empty"}`}
             sound={sound}
             x={x}
-            y={y}
+            y={Math.sin(angle) * orbit}
             size={soundSize}
-            hexagon={hexagon}
+            labelWidth={labelWidth}
           />
         );
       })}

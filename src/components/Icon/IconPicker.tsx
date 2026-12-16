@@ -1,133 +1,253 @@
-import { useEffect, useState } from "react";
-
-import LoadingSpinner from "../LoadingSpinner";
-
+import { useRef, useState, type CSSProperties } from "react";
 import { Icon } from "@iconify/react";
+
+import Modal from "../Modal/Modal";
+import { useContainerWidth } from "../../lib/helpers";
+import {
+  addRecentIcon,
+  getCatalog,
+  getRecentIcons,
+  iconLabel,
+  searchIcons,
+} from "../../lib/icons/catalog";
+
 import MagnifyGlassIcon from "../../icons/MagnifyGlassIcon";
+import PencilIcon from "../../icons/PencilIcon";
 
-type PickerProps = {
-  onSelect: (name: string) => void;
+import styles from "./_styles/IconPicker.module.css";
+
+type IconPickerProps = {
+  /** The sound's current icon, if it has one. */
+  value?: string;
+  /** The sound's color, so icons preview as they'll look. */
+  color: string;
+  onSelect: (icon: string) => void;
+  onClose: () => void;
 };
 
-type PickerConfig = {
-  loading: boolean;
-  search: string;
-  icons: string[];
-  page: number;
-};
+const ALL = "__all";
+const RECENT = "__recent";
 
-const PAGE_SIZE = 100;
+// Grid cell size in pixels; the grid only draws the rows in view.
+const CELL = 52;
+// Everything in the modal except the grid (header, search, footer, padding).
+const CHROME_HEIGHT = 290;
 
-export default function IconPicker({ onSelect }: PickerProps) {
-  const [config, setConfig] = useState<PickerConfig>({
-    loading: true,
-    search: "",
-    icons: [],
-    page: 0,
-  });
+// Grid height that keeps the whole modal inside the window.
+const gridHeightFor = (windowHeight: number) =>
+  Math.max(200, Math.min(420, windowHeight * 0.92 - CHROME_HEIGHT));
+const OVERSCAN = 3;
 
-  useEffect(() => {
-    fetch("https://api.iconify.design/collection?prefix=mdi")
-      .then((r) => r.json())
-      .then((data) => {
-        setConfig((prev) => ({
-          ...prev,
-          icons: data.uncategorized.map((name: string) => `mdi:${name}`),
-        }));
-      })
-      .finally(() =>
-        setConfig((prev) => ({
-          ...prev,
-          loading: false,
-        })),
-      );
-  }, []);
+function NavItem({
+  label,
+  count,
+  active,
+  onClick,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`${styles.navItem} ${active ? styles.navOn : ""}`}
+      onClick={onClick}
+      aria-pressed={active}
+    >
+      <span className="truncate">{label}</span>
+      <span className={styles.count}>{count}</span>
+    </button>
+  );
+}
 
-  const filtered = config.search
-    ? config.icons.filter((i) =>
-        i.toLowerCase().includes(config.search.toLowerCase()),
-      )
-    : config.icons;
+export default function IconPicker({
+  value,
+  color,
+  onSelect,
+  onClose,
+}: IconPickerProps) {
+  const { entries, categories } = getCatalog();
+  const [recent] = useState(getRecentIcons);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState(recent.length > 0 ? RECENT : ALL);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [gridHeight] = useState(() => gridHeightFor(window.innerHeight));
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const gridRef = useRef<HTMLDivElement>(null!);
+  const width = useContainerWidth(gridRef);
 
-  const visibleIcons = config.search
-    ? filtered.slice(0, PAGE_SIZE)
-    : filtered.slice(
-        config.page * PAGE_SIZE,
-        config.page * PAGE_SIZE + PAGE_SIZE,
-      );
+  // Plain calculation: the React Compiler memoizes it.
+  const results = (() => {
+    let list = entries;
+    if (category === RECENT) {
+      const byId = new Map(entries.map((e) => [e.id, e]));
+      list = recent.flatMap((id) => byId.get(id) ?? []);
+    } else if (category !== ALL) {
+      list = entries.filter((e) => e.categories.includes(category));
+    }
+    return searchIcons(list, query);
+  })();
 
-  const updateSearch = (value: string) => {
-    setConfig((prev) => ({
-      ...prev,
-      search: value,
-      page: 0,
-    }));
+  const choose = (id: string) => {
+    addRecentIcon(id);
+    onSelect(id);
   };
 
-  const changePage = (direction: number) => {
-    setConfig((prev) => ({
-      ...prev,
-      page: Math.max(0, Math.min(prev.page + direction, totalPages - 1)),
-    }));
+  const pickCategory = (next: string) => {
+    setCategory(next);
+    setScrollTop(0);
+    gridRef.current?.scrollTo({ top: 0 });
   };
+
+  // Only the rows in view (plus a few either side) are drawn.
+  const columns = Math.max(1, Math.floor(width / CELL));
+  // Columns share out the spare width, so the grid fills its box.
+  const cellWidth = width > 0 ? width / columns : CELL;
+  const rowCount = Math.ceil(results.length / columns);
+  const firstRow = Math.max(0, Math.floor(scrollTop / CELL) - OVERSCAN);
+  const lastRow = Math.min(
+    rowCount,
+    Math.ceil((scrollTop + gridHeight) / CELL) + OVERSCAN,
+  );
+  const visible = results.slice(firstRow * columns, lastRow * columns);
+
+  const categoryLabel =
+    category === ALL ? "All icons" : category === RECENT ? "Recent" : category;
 
   return (
-    <>
-      <div className="flex-gap">
-        <input
-          value={config.search}
-          onChange={(e) => updateSearch(e.target.value)}
-          placeholder="Search icons..."
-        />
-
-        <MagnifyGlassIcon className="icon stroke" />
-      </div>
-
-      {config.loading && <LoadingSpinner />}
-
-      <div
-        className="grid-gap"
-        style={{
-          alignItems: "start",
-          height: "200px",
-          overflowY: "auto",
-          margin: "10px 0",
-          gridTemplateColumns: "repeat(auto-fit, minmax(50px, 1fr))",
-        }}
-      >
-        {visibleIcons.map((icon) => (
-          <button key={icon} onClick={() => onSelect(icon)}>
-            <Icon icon={icon} className="icon" />
-          </button>
-        ))}
-      </div>
-
-      {!config.loading && !config.search && (
-        <div
-          className="flex-gap"
-          style={{
-            justifyContent: "center",
-            margin: "10px 0",
-          }}
-        >
-          <button disabled={config.page === 0} onClick={() => changePage(-1)}>
-            ◀
-          </button>
-
-          <span>
-            {config.page + 1} / {totalPages}
+    <Modal
+      isOpen
+      onClose={onClose}
+      header={
+        <>
+          <PencilIcon className="icon fill" />
+          <h2>Choose an icon</h2>
+        </>
+      }
+      footer={
+        <>
+          <span className={styles.current}>
+            {value ? (
+              <>
+                <Icon
+                  icon={value}
+                  className={styles.currentIcon}
+                  style={{ color }}
+                />
+                <span className="muted">Current: {iconLabel(value)}</span>
+              </>
+            ) : (
+              <span className="muted">No icon chosen yet</span>
+            )}
           </span>
-
-          <button
-            disabled={config.page >= totalPages - 1}
-            onClick={() => changePage(1)}
-          >
-            ▶
+          <button className="ghost" onClick={onClose}>
+            Cancel
           </button>
+        </>
+      }
+    >
+      <div className={styles.picker}>
+        <div className={styles.search}>
+          <MagnifyGlassIcon className={`icon stroke ${styles.searchIcon}`} />
+          <input
+            type="search"
+            autoFocus
+            placeholder="Search icons, e.g. laugh, cat, horn…"
+            // Inline so it beats the base input padding; leaves room for the icon.
+            style={{ paddingLeft: 36 }}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              // A search looks through everything unless a category is chosen.
+              if (category === RECENT) pickCategory(ALL);
+              else gridRef.current?.scrollTo({ top: 0 });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && results[0]) choose(results[0].id);
+            }}
+          />
         </div>
-      )}
-    </>
+
+        <div
+          className={styles.body}
+          style={{ "--grid-height": `${gridHeight}px` } as CSSProperties}
+        >
+          <nav className={styles.nav} aria-label="Icon categories">
+            {recent.length > 0 && (
+              <NavItem
+                label="Recent"
+                count={recent.length}
+                active={category === RECENT}
+                onClick={() => pickCategory(RECENT)}
+              />
+            )}
+            <NavItem
+              label="All icons"
+              count={entries.length}
+              active={category === ALL}
+              onClick={() => pickCategory(ALL)}
+            />
+            <div className={styles.navDivider} />
+            {categories.map((c) => (
+              <NavItem
+                key={c.name}
+                label={c.name}
+                count={c.count}
+                active={category === c.name}
+                onClick={() => pickCategory(c.name)}
+              />
+            ))}
+          </nav>
+
+          <div className={styles.results}>
+            <div className={`muted ${styles.summary}`}>
+              {results.length} {results.length === 1 ? "icon" : "icons"}
+              {query.trim() ? ` matching “${query.trim()}”` : ""} in{" "}
+              {categoryLabel}
+            </div>
+
+            <div
+              ref={gridRef}
+              className={styles.grid}
+              style={{ height: gridHeight }}
+              onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+            >
+              {results.length === 0 ? (
+                <div className={`muted ${styles.empty}`}>
+                  No icons found. Try a shorter word, or look in All icons.
+                </div>
+              ) : (
+                <div
+                  className={styles.sizer}
+                  style={{ height: rowCount * CELL }}
+                >
+                  {visible.map((entry, i) => {
+                    const index = firstRow * columns + i;
+                    return (
+                      <button
+                        key={entry.id}
+                        className={`${styles.cell} ${entry.id === value ? styles.selected : ""}`}
+                        style={{
+                          top: Math.floor(index / columns) * CELL,
+                          left:
+                            (index % columns) * cellWidth +
+                            (cellWidth - CELL) / 2,
+                        }}
+                        onClick={() => choose(entry.id)}
+                        data-tooltip={entry.label}
+                        aria-label={entry.label}
+                      >
+                        <Icon icon={entry.id} style={{ color }} />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }

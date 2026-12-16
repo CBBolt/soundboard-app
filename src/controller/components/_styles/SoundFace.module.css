@@ -1,0 +1,73 @@
+.icon {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* Leaves room for a name pill along the bottom of the tile. */
+.icon.lift {
+  margin: 4px 0 14px;
+}
+
+/* A hexagon's middle band is already clear of the badge and the name. */
+.icon.lift.hex {
+  margin: 0;
+}
+
+/* ---------- Hotkey badge, on the tile's rim ---------- */
+.hotkey {
+  position: absolute;
+  display: flex;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Circle: on the rim at 1:30, clear of the label of the sound above. */
+.hotkey.circle {
+  top: 14.6%;
+  left: 85.4%;
+  transform: translate(-30%, -50%);
+}
+
+/* Square card: tucked into the top-right corner. */
+.hotkey.rect {
+  top: 6px;
+  right: 6px;
+}
+
+/* Hexagon: just inside the upper-right edge. */
+.hotkey.hex {
+  top: 25%;
+  right: 8%;
+  transform: translateY(-50%);
+}
+
+/* ---------- Name pill ---------- */
+.label {
+  position: absolute;
+  left: 50%;
+  box-sizing: border-box;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ov-surface);
+  color: white;
+  font-size: 11.5px;
+  line-height: 1.35;
+  transform: translateX(-50%);
+}
+
+.label.below {
+  top: calc(100% + 6px);
+  max-width: var(--label-width);
+}
+
+.label.inside {
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.label.inside.hex {
+  bottom: 16%;
+  max-width: 72%;
+}

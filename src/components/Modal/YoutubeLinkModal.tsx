@@ -38,7 +38,7 @@ export default function YoutubeLinkModal({
       }
     >
       <div
-        className="icon-btn"
+        className="icon-btn primary"
         style={{ position: "absolute", top: 10, right: 50 }}
         onClick={() => {
           onSave(url);

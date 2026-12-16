@@ -1,199 +1,173 @@
-import { useRef, useState } from "react";
-import { useContainerWidth } from "../lib/helpers";
+import { useState } from "react";
 
-import VoiceMeeterPanel from "./VoiceMeeter/VoiceMeeterPanel";
-import VMDeviceSelector from "./VoiceMeeter/VMDeviceSelector";
+import { useOverlayBoard } from "../store/library";
+import { uiActions, useUI, type Tab } from "../store/ui";
+import { useWindowWidth } from "../hooks/useWindowWidth";
+import { layoutInfo } from "./Board/layoutInfo";
 
-import LoadIcon from "../icons/LoadIcon";
-import HeadphoneIcon from "../icons/HeadphoneIcon";
-import Marquee from "./Marquee/Marquee";
+import OverlayIcon from "../icons/OverlayIcon";
+import MusicNoteIcon from "../icons/MusicNoteIcon";
+import SoundboardIcon from "../icons/SoundboardIcon";
+import TagIcon from "../icons/TagIcon";
 
-type SidebarItem = {
-  id: string;
-  label: string;
-  icon?: React.ReactNode;
-  onClick?: () => void;
-};
+import styles from "./_styles/SideBar.module.css";
 
-type SidebarProps = {
-  curItem: "BOARD" | "TAG" | "SOUND";
-  items: SidebarItem[];
-  defaultOpen?: boolean;
-  loadedBoard?: Board;
-  voiceMeeter: {
-    currentInput: VMAudioDevice;
-    currentOuput: VMAudioDevice;
-    currentLocalOutput: string;
-    toVoiceMeeter: boolean;
-    outputDevices: AudioDevice[];
-    inputDevices: AudioDevice[];
-    loadDevices: () => void;
-    getVMConfig: () => object;
-    onToggle: () => void;
-    onVoiceMeeterChange: ({
-      currentInputDevice,
-      currentOutputDevice,
-    }: {
-      currentInputDevice: VMAudioDevice;
-      currentOutputDevice: VMAudioDevice;
-    }) => void;
-    onLocalChange: (value: string) => void;
+const items: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  {
+    id: "SOUND",
+    label: "Sounds",
+    icon: <MusicNoteIcon className="icon fill sml" />,
+  },
+  {
+    id: "BOARD",
+    label: "Boards",
+    icon: <SoundboardIcon className="icon stroke sml" />,
+  },
+  { id: "TAG", label: "Tags", icon: <TagIcon className="icon stroke sml" /> },
+];
+
+// Below this window width the sidebar starts collapsed to an icon rail.
+const NARROW = 760;
+const OPEN_KEY = "soundboard.sidebarOpen";
+
+const Chevron = ({ open }: { open: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden className={styles.chevron}>
+    <polyline points={open ? "15 5 8 12 15 19" : "9 5 16 12 9 19"} />
+  </svg>
+);
+
+export default function SideBar() {
+  const tab = useUI((s) => s.tab);
+  const overlayVisible = useUI((s) => s.controllerVisible);
+  const board = useOverlayBoard();
+
+  // Wide windows remember the choice; narrow ones start collapsed each time.
+  const narrow = useWindowWidth() < NARROW;
+  const [wideOpen, setWideOpen] = useState(
+    () => localStorage.getItem(OPEN_KEY) !== "false",
+  );
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const open = narrow ? narrowOpen : wideOpen;
+
+  const toggle = () => {
+    if (narrow) return setNarrowOpen(!open);
+    localStorage.setItem(OPEN_KEY, String(!open));
+    setWideOpen(!open);
   };
-};
 
-export default function SideBar({
-  curItem,
-  items,
-  defaultOpen = false,
-  loadedBoard,
-  voiceMeeter,
-}: SidebarProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const toggleOverlay = () =>
+    window.electronAPI.setControllerVisible(!overlayVisible);
 
-  const ref = useRef<HTMLDivElement>(null!);
-  const width = useContainerWidth(ref);
+  const soundCount = board ? board.sounds.filter((id) => id !== 0).length : 0;
+  const layout = board ? layoutInfo[board.layout] : null;
 
   return (
     <aside
+      className={`${styles.sidebar} ${open ? styles.open : ""}`}
       data-tour="sidebar-menu"
-      tour-cond={curItem}
-      ref={ref}
-      style={{
-        position: "relative",
-        width: isOpen ? "300px" : 40,
-        transition: "width 0.2s ease",
-        borderRight: "1px solid #ddd",
-        background: "rgba(0, 0, 0, 0.5)",
-        height: "100%",
-        overflow: "hidden",
-      }}
+      tour-cond={tab}
     >
-      <button
-        onClick={() => setIsOpen((open) => !open)}
-        data-tour="sidebar-button"
-        tour-cond={isOpen ? "open" : "closed"}
-        style={{
-          width: "100%",
-          padding: "12px",
-          border: "none",
-          cursor: "pointer",
-        }}
-      >
-        {isOpen ? "◀" : "▶"}
-      </button>
-
-      {isOpen && (
-        <>
-          <nav>
-            {items.map((item) => {
-              const content = (
-                <>
-                  {item.icon && <span>{item.icon}</span>}
-                  {width > 200 && <span>{item.label}</span>}
-                </>
-              );
-
-              return (
-                <button
-                  key={item.id}
-                  data-tour={`${item.id}-button`}
-                  onClick={item.onClick}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "12px",
-                    margin: "5px 0",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    border: curItem === item.id ? "2px solid white" : "",
-                  }}
-                >
-                  {content}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div
-            className="grid-gap"
-            style={{ position: "absolute", bottom: 10 }}
+      <nav className={styles.nav}>
+        {items.map((item) => (
+          <button
+            key={item.id}
+            className={`${styles.navItem} ${tab === item.id ? styles.active : ""}`}
+            data-tour={`${item.id}-button`}
+            data-tooltip={open ? undefined : item.label}
+            aria-label={item.label}
+            aria-current={tab === item.id ? "page" : undefined}
+            onClick={() => uiActions.setTab(item.id)}
           >
-            {loadedBoard && (
-              <div
-                className="flex-gap"
-                style={{
-                  border: "2px solid white",
-                  padding: 5,
-                  borderRadius: 5,
-                  width: "75%",
-                }}
-              >
-                <LoadIcon className="icon fill stroke" />
-                <Marquee text={loadedBoard.name} />
-              </div>
-            )}
-            <div className="flex-gap" data-tour="vm-panel">
-              <button
-                className="icon-btn grey"
-                onClick={voiceMeeter.onToggle}
-                data-tooltip={
-                  voiceMeeter.toVoiceMeeter
-                    ? "Switch to Local Output"
-                    : "Switch to VoiceMeeter Output"
-                }
-                data-tour="vm-toggle"
-                tour-cond={voiceMeeter.toVoiceMeeter ? "vm" : "local"}
-              >
-                <HeadphoneIcon
-                  className="icon fill"
-                  style={{
-                    fill: !voiceMeeter.toVoiceMeeter
-                      ? "oklch(from var(--base-color) calc(l * 0.75) c h)"
-                      : "",
-                    stroke: !voiceMeeter.toVoiceMeeter ? "var(--text)" : "",
-                  }}
-                />
-              </button>
-              {voiceMeeter.toVoiceMeeter ? (
-                <VoiceMeeterPanel
-                  outputDevices={voiceMeeter.outputDevices}
-                  selectedOutputDevice={voiceMeeter.currentOuput}
-                  inputDevices={voiceMeeter.inputDevices}
-                  selectedInputDevice={voiceMeeter.currentInput}
-                  loadVMConfig={voiceMeeter.getVMConfig}
-                  onSave={(data) => voiceMeeter.onVoiceMeeterChange(data)}
-                  loadDevices={voiceMeeter.loadDevices}
-                />
-              ) : (
-                <div className="grid-gap">
-                  <VMDeviceSelector
-                    currentDevice={voiceMeeter.currentLocalOutput}
-                    devices={voiceMeeter.outputDevices}
-                    onChange={(value: string) =>
-                      voiceMeeter.onLocalChange(value)
-                    }
-                  />
-                </div>
-              )}
-            </div>
-            {voiceMeeter.toVoiceMeeter ? (
-              <div className="panel" style={{ fontSize: "smaller" }}>
-                Set mic in apps to <strong>VoiceMeeter Out B1</strong>
-              </div>
-            ) : (
-              voiceMeeter.currentLocalOutput ===
-                voiceMeeter.currentOuput.id && (
-                <div className="panel warning" style={{ fontSize: "smaller" }}>
-                  You won't hear audio as this device is the same as the
-                  VoiceMeeter Output
-                </div>
-              )
-            )}
+            {item.icon}
+            {open && <span className="truncate">{item.label}</span>}
+          </button>
+        ))}
+      </nav>
+
+      <div className={styles.spacer} />
+
+      {open ? (
+        <section className={styles.card} aria-label="Overlay">
+          <div className={styles.cardHead}>
+            <span>Overlay</span>
+            <span
+              className={`${styles.status} ${overlayVisible ? styles.showing : ""}`}
+            >
+              {overlayVisible ? "Showing" : "Hidden"}
+            </span>
           </div>
-        </>
+
+          {board && layout ? (
+            <>
+              <div className={styles.board}>
+                <span className={styles.layoutIcon}>{layout.icon}</span>
+                <div className={styles.boardText}>
+                  <span
+                    className={`truncate ${styles.boardName}`}
+                    data-tooltip={board.name}
+                    data-tooltip-overflow
+                  >
+                    {board.name}
+                  </span>
+                  <span className={`muted ${styles.boardMeta}`}>
+                    {layout.label} · {soundCount}{" "}
+                    {soundCount === 1 ? "sound" : "sounds"}
+                  </span>
+                </div>
+              </div>
+              <div className={styles.cardActions}>
+                <button
+                  className={overlayVisible ? "" : "primary"}
+                  onClick={toggleOverlay}
+                >
+                  {overlayVisible ? "Hide" : "Show"}
+                </button>
+                <button
+                  className="ghost"
+                  onClick={() => uiActions.setTab("BOARD")}
+                >
+                  Change
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className={`muted ${styles.boardMeta}`}>
+                No board on the overlay yet.
+              </span>
+              <button onClick={() => uiActions.setTab("BOARD")}>
+                Pick a board
+              </button>
+            </>
+          )}
+        </section>
+      ) : (
+        <button
+          className={`${styles.navItem} ${overlayVisible ? styles.active : ""}`}
+          onClick={toggleOverlay}
+          data-tooltip={
+            board
+              ? `${overlayVisible ? "Hide" : "Show"} the overlay (${board.name})`
+              : `${overlayVisible ? "Hide" : "Show"} the overlay`
+          }
+          aria-label={overlayVisible ? "Hide the overlay" : "Show the overlay"}
+        >
+          <OverlayIcon className="icon fill sml" />
+        </button>
       )}
+
+      <button
+        className={`${styles.navItem} ${styles.toggle}`}
+        onClick={toggle}
+        data-tour="sidebar-button"
+        tour-cond={open ? "open" : "closed"}
+        data-tooltip={open ? undefined : "Expand sidebar"}
+        aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
+        aria-expanded={open}
+      >
+        <Chevron open={open} />
+        {open && <span className="muted">Collapse</span>}
+      </button>
     </aside>
   );
 }

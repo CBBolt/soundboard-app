@@ -1,40 +1,119 @@
 import { clampVolume } from "../lib/helpers";
+import { soundUrl } from "../lib/sound";
+import { playbackActions } from "../store/playback";
 
-const api = window.electronAPI;
+type PlaybackHooks = {
+  onStart?: (audio: HTMLAudioElement) => void;
+  onCleanup?: () => void;
+};
+
+type PlaybackOptions = {
+  duration?: number;
+  gain?: number;
+  startTime?: number;
+  endTime?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+};
 
 class AudioEngine {
-  private active = new Set<HTMLAudioElement>();
-  private deviceId = "";
+  // All playback uses the default audio device on purpose: Windows can then
+  // route this app's output per-app (Settings > Sound > Volume mixer).
+  // Each playing element maps to the function that stops and releases it.
+  private active = new Map<HTMLAudioElement, () => void>();
+  // Library sounds that are playing, so the UI can show it and stop one sound.
+  private bySound = new Map<number, Set<HTMLAudioElement>>();
+  private playCount = 0;
 
   constructor() {
     this.play = this.play.bind(this);
     this.stopAll = this.stopAll.bind(this);
-    this.setDevice = this.setDevice.bind(this);
+    this.stopSound = this.stopSound.bind(this);
   }
 
-  setDevice(id: string) {
-    this.deviceId = id;
-    this.rebindAll();
+  // Plays a library sound, streamed from disk via the sound:// protocol.
+  play(sound: Sound) {
+    let started: HTMLAudioElement | null = null;
+
+    return this.playSource(
+      soundUrl(sound.id),
+      {
+        duration: sound.duration,
+        gain: sound.gain,
+        startTime: sound.startTime,
+        endTime: sound.endTime,
+        fadeIn: sound.fadeIn,
+        fadeOut: sound.fadeOut,
+      },
+      {
+        onStart: (audio) => {
+          started = audio;
+          this.track(sound, audio);
+        },
+        onCleanup: () => {
+          if (started) this.untrack(sound.id, started);
+        },
+      },
+    );
   }
 
-  async playBlob(
-    blob: Blob,
-    options?: {
-      duration?: number;
-      gain?: number;
-      startTime?: number;
-      endTime?: number;
-      fadeIn?: number;
-      fadeOut?: number;
-    },
-  ) {
+  // Plays in-memory audio, e.g. a recording that has not been saved yet.
+  playBlob(blob: Blob, options?: PlaybackOptions) {
     const url = URL.createObjectURL(blob);
+    return this.playSource(url, options, {
+      onCleanup: () => URL.revokeObjectURL(url),
+    });
+  }
 
+  stop(audio: HTMLAudioElement) {
+    this.active.get(audio)?.();
+  }
+
+  stopAll() {
+    for (const cleanup of [...this.active.values()]) cleanup();
+  }
+
+  /** Stops every playing copy of one library sound. */
+  stopSound(soundId: number) {
+    for (const audio of [...(this.bySound.get(soundId) ?? [])])
+      this.stop(audio);
+  }
+
+  private track(sound: Sound, audio: HTMLAudioElement) {
+    const copies = this.bySound.get(sound.id) ?? new Set();
+    copies.add(audio);
+    this.bySound.set(sound.id, copies);
+
+    // How long this play lasts, for the progress bar (null when unknown,
+    // e.g. a recording whose length the browser can't tell up front).
+    const start = sound.startTime ?? 0;
+    const end = sound.endTime ?? sound.duration ?? audio.duration;
+    const duration = Number.isFinite(end) && end > start ? end - start : null;
+
+    playbackActions.started(sound.id, {
+      key: ++this.playCount,
+      duration,
+      startedAt: Date.now(),
+    });
+  }
+
+  private untrack(soundId: number, audio: HTMLAudioElement) {
+    const copies = this.bySound.get(soundId);
+    if (!copies?.delete(audio)) return;
+    if (copies.size === 0) {
+      this.bySound.delete(soundId);
+      playbackActions.stopped(soundId);
+    }
+  }
+
+  private async playSource(
+    src: string,
+    options: PlaybackOptions = {},
+    { onStart, onCleanup }: PlaybackHooks = {},
+  ) {
     const audio = new Audio();
     audio.preload = "auto";
-    audio.src = url;
-
-    this.active.add(audio);
+    audio.src = src;
 
     const controller = new AbortController();
     let cleaned = false;
@@ -44,30 +123,38 @@ class AudioEngine {
       cleaned = true;
 
       controller.abort();
-
       this.active.delete(audio);
 
       audio.pause();
       audio.removeAttribute("src");
+      audio.load(); // Releases the stream
+      // Callers watching "ended" (e.g. the recorder UI) also hear about early stops.
+      audio.dispatchEvent(new Event("ended"));
 
-      URL.revokeObjectURL(url);
+      onCleanup?.();
     };
 
-    audio.onended = cleanup;
-    audio.onerror = cleanup;
+    this.active.set(audio, cleanup);
+    audio.addEventListener("ended", cleanup);
+    audio.addEventListener("error", cleanup);
 
-    if (this.deviceId && "setSinkId" in audio) {
-      await this.safeSetSink(audio, this.deviceId);
-    }
+    audio.currentTime = options.startTime ?? 0;
 
-    audio.currentTime = options?.startTime ?? 0;
-
-    const gain = options?.gain ?? 1;
-    const fadeIn = options?.fadeIn ?? 0;
+    const gain = options.gain ?? 1;
+    const fadeIn = options.fadeIn ?? 0;
 
     audio.volume = fadeIn > 0 ? 0 : gain;
 
-    await audio.play();
+    try {
+      await audio.play();
+    } catch (err) {
+      cleanup();
+      throw err;
+    }
+
+    // Stopped while starting (e.g. Stop all right after Play): nothing to report.
+    if (cleaned) return audio;
+    onStart?.(audio);
 
     if (fadeIn > 0) {
       this.fadeAudio(audio, {
@@ -78,71 +165,9 @@ class AudioEngine {
       });
     }
 
-    this.schedulePlayback(
-      audio,
-      {
-        duration: options?.duration,
-        startTime: options?.startTime,
-        endTime: options?.endTime,
-        fadeOut: options?.fadeOut,
-      },
-      controller,
-      cleanup,
-    );
+    this.schedulePlayback(audio, options, controller, cleanup);
 
     return audio;
-  }
-
-  async play(sound: Sound) {
-    const filePath = await api.getSoundPath(sound.fileName);
-    const buffer = await api.readSound(filePath);
-
-    const ext = sound.fileName.split(".").pop()?.toLowerCase();
-
-    const mime =
-      ext === "mp3"
-        ? "audio/mpeg"
-        : ext === "wav"
-          ? "audio/wav"
-          : ext === "ogg"
-            ? "audio/ogg"
-            : ext === "webm"
-              ? "audio/webm"
-              : "application/octet-stream";
-
-    const blob = new Blob([buffer as BlobPart], {
-      type: mime,
-    });
-
-    return this.playBlob(blob, {
-      duration: sound.duration,
-      gain: sound.gain,
-      startTime: sound.startTime,
-      endTime: sound.endTime,
-      fadeIn: sound.fadeIn,
-      fadeOut: sound.fadeOut,
-    });
-  }
-
-  stopAll() {
-    for (const audio of this.active) {
-      try {
-        audio.pause();
-        audio.currentTime = 0;
-      } catch {}
-    }
-
-    this.active.clear();
-  }
-
-  private async rebindAll() {
-    for (const audio of this.active) {
-      try {
-        if ("setSinkId" in audio) {
-          await audio.setSinkId(this.deviceId);
-        }
-      } catch {}
-    }
   }
 
   private schedulePlayback(
@@ -225,19 +250,6 @@ class AudioEngine {
 
       requestAnimationFrame(tick);
     });
-  }
-
-  private async safeSetSink(audio: HTMLAudioElement, deviceId: string) {
-    for (let i = 0; i < 3; i++) {
-      try {
-        await audio.setSinkId(deviceId);
-        return;
-      } catch (err) {
-        if (i === 2) throw err;
-
-        await new Promise((r) => setTimeout(r, 100));
-      }
-    }
   }
 }
 

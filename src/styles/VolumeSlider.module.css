@@ -1,0 +1,68 @@
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* The hit area is taller than the visible bar, so it's easy to grab */
+.track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--text);
+  border: 3px solid var(--accent);
+  box-sizing: border-box;
+  pointer-events: none;
+  transition: transform 0.1s ease;
+}
+
+.track:hover .thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.track:focus-visible .thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.value {
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}

@@ -1,51 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { useEventBus } from "../../contexts/GlobalEventContext";
+import { notify } from "../../store/notifications";
 
 import SquareIcon from "../../icons/SquareIcon";
 import CircleIcon from "../../icons/CircleIcon";
 import TriangeIcon from "../../icons/TriangleIcon";
 import SaveIcon from "../../icons/SaveIcon";
-import RefreshIcon from "../../icons/RefreshIcon";
-import MicIcon from "../../icons/MicIcon";
-import { isAllowedDevice } from "../../lib/helpers";
 import { audioEngine } from "../../audio/AudioEngine";
 
 type RecorderProps = {
-  devices: AudioDevice[];
-  defaultInputDevice: string;
   onSave: (blob: Blob, duration: number, mimeType: string) => void;
-  loadDevices: () => void;
 };
 
 type RecorderConfig = {
   recording: boolean;
   playing: boolean;
-  devices: AudioDevice[];
-  selectedDevice: string;
   recordedBlob: Blob | null;
   recordedDuration: number;
   recordedMimeType: string;
 };
 
-export default function Recorder({
-  defaultInputDevice,
-  devices,
-
-  loadDevices,
-  onSave,
-}: RecorderProps) {
+export default function Recorder({ onSave }: RecorderProps) {
   const [config, setConfig] = useState<RecorderConfig>({
     recording: false,
     playing: false,
-    devices,
-    selectedDevice: defaultInputDevice,
     recordedBlob: null,
     recordedDuration: 0,
     recordedMimeType: "",
   });
-
-  const bus = useEventBus();
-
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -59,14 +40,6 @@ export default function Recorder({
 
   const MAX_POINTS = 300;
   const VISUAL_GAIN = 5;
-
-  useEffect(() => {
-    setConfig((prev) => ({
-      ...prev,
-      devices: devices.filter(isAllowedDevice),
-      selectedDevice: defaultInputDevice,
-    }));
-  }, [devices, defaultInputDevice]);
 
   // --------------------------------------------------
   // Waveform Drawing
@@ -171,18 +144,14 @@ export default function Recorder({
         recordedBlob: null,
       }));
 
+      // No deviceId: record from the default mic so Windows per-app input
+      // routing (Volume mixer) applies.
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: config.selectedDevice
-          ? {
-              deviceId: {
-                ideal: config.selectedDevice,
-              },
-
-              echoCancellation: false,
-              noiseSuppression: false,
-              autoGainControl: false,
-            }
-          : true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
       });
 
       streamRef.current = stream;
@@ -227,10 +196,7 @@ export default function Recorder({
       recorder.onerror = (e) => {
         console.error("MediaRecorder error:", e);
 
-        bus.emit("new-notification", {
-          status: "ERROR",
-          message: "Error Recording Sound!",
-        });
+        notify("ERROR", "Error recording sound!");
 
         setConfig((prev) => ({ ...prev, playing: false }));
         playbackRef.current = null;
@@ -259,7 +225,9 @@ export default function Recorder({
         await cleanup();
       };
 
-      recordingStartedAtRef.current = performance.now();
+      recorder.onstart = () => {
+        recordingStartedAtRef.current = performance.now();
+      };
 
       recorder.start(250);
 
@@ -267,15 +235,13 @@ export default function Recorder({
         ...prev,
         recording: true,
       }));
-    } catch (err: any) {
+    } catch (err) {
       console.error("Recording failed:", err);
-      console.error("Constraint:", err?.constraint);
-      console.error("Name:", err?.name);
 
-      bus.emit("new-notification", {
-        status: "ERROR",
-        message: "Recording Failed!",
-      });
+      notify(
+        "ERROR",
+        "Recording failed! Check that a microphone is available.",
+      );
 
       await cleanup();
     }
@@ -338,6 +304,9 @@ export default function Recorder({
   };
 
   const stopPlayback = () => {
+    if (playbackRef.current) audioEngine.stop(playbackRef.current);
+    playbackRef.current = null;
+
     setConfig((prev) => ({
       ...prev,
       playing: false,
@@ -363,10 +332,16 @@ export default function Recorder({
   // --------------------------------------------------
 
   useEffect(() => {
+    // Release the mic, audio graph and any preview playback when the modal closes.
     return () => {
-      cleanup();
-
-      stopPlayback();
+      if (mediaRecorderRef.current?.state === "recording") {
+        mediaRecorderRef.current.onstop = null;
+        mediaRecorderRef.current.stop();
+      }
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      void audioCtxRef.current?.close();
+      if (playbackRef.current) audioEngine.stop(playbackRef.current);
     };
   }, []);
 
@@ -377,32 +352,6 @@ export default function Recorder({
   return (
     <div>
       <div className="flex-gap">
-        <button onClick={loadDevices}>
-          <div className="flex-gap">
-            <RefreshIcon className="icon stroke" />
-          </div>
-        </button>
-
-        <MicIcon className="icon fill" />
-
-        <select
-          value={config.selectedDevice}
-          onChange={(e) =>
-            setConfig((prev) => ({
-              ...prev,
-              selectedDevice: e.target.value,
-            }))
-          }
-        >
-          <option value="">Default microphone</option>
-
-          {config.devices.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label || `Microphone ${d.id.slice(0, 5)}`}
-            </option>
-          ))}
-        </select>
-
         {/* Record */}
 
         <div
@@ -457,7 +406,7 @@ export default function Recorder({
               )}
             </button>
 
-            <button onClick={saveRecording}>
+            <button className="primary" onClick={saveRecording}>
               <div className="flex-gap">
                 <SaveIcon className="icon fill" />
                 Save Recording

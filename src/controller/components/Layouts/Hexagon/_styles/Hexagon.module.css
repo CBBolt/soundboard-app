@@ -5,27 +5,75 @@
   overflow: hidden;
 }
 
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Room for the hotkey badges and hover growth at the edges. */
+  padding: 4px 10px 10px;
+}
+
 .row {
   display: flex;
 }
 
+/* The box is see-through; the polygon inside is the tile. */
 .hex {
-  width: 90px;
+  position: relative;
+  flex-shrink: 0;
   aspect-ratio: 1 / 1.15;
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-
-  background-color: rgba(255, 255, 255, 0.5);
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  cursor: pointer;
-  overflow: hidden;
-
-  transition: 0.3s transform ease;
+  display: grid;
+  place-items: center;
+  color: white;
+  isolation: isolate;
+  pointer-events: none;
+  outline: none;
+  transition: transform 0.15s ease;
 }
 
-.hex:hover {
+.shape {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.shape polygon {
+  fill: var(--ov-surface);
+  stroke: var(--ov-line);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: stroke 0.15s ease;
+}
+
+.hex:not(.empty):hover,
+.hex:not(.empty):focus-visible {
   transform: scale(1.05);
+}
+
+.hex:not(.empty):hover .shape polygon,
+.hex:not(.empty):focus-visible .shape polygon {
+  stroke: var(--accent);
+}
+
+.hex:not(.empty):active {
+  transform: scale(1.01);
+}
+
+.empty .shape polygon {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.18);
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* The name pill and hotkey badge sit on top of the polygon. */
+.hex :global(.truncate) {
+  pointer-events: auto;
+  cursor: pointer;
 }

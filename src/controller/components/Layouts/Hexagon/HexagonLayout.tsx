@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { useContainerWidth } from "../../../../lib/helpers";
 
-import HexagonTile from "./HexagaonTile";
-import HexagonHeader from "./HexagonHeader";
+import { useContainerWidth } from "../../../../lib/helpers";
+import HexagonTile from "./HexagonTile";
+import ControllerHeader from "../ControllerHeader";
 
 import styles from "./_styles/Hexagon.module.css";
 
@@ -11,45 +11,57 @@ type HexagonLayoutProps = {
   settings: Settings;
 };
 
+// Horizontal padding of .rows (left + right).
+const SIDE_PADDING = 20;
+// Height over width of a hexagon tile (matches .hex in the CSS).
+const HEX_RATIO = 1.15;
+
+function chunk<T>(arr: T[], size: number) {
+  const result: T[][] = [];
+  for (let i = 0; i < arr.length; i += size)
+    result.push(arr.slice(i, i + size));
+  return result;
+}
+
 export default function HexagonLayout({
   sounds,
   settings,
 }: HexagonLayoutProps) {
-  const [tileSize, setTileSize] = useState(70);
+  const [tileSize, setTileSize] = useState(100);
   const ref = useRef<HTMLDivElement>(null!);
-
-  function chunk<T>(arr: T[], size: number) {
-    const result: T[][] = [];
-    for (let i = 0; i < arr.length; i += size) {
-      result.push(arr.slice(i, i + size));
-    }
-    return result;
-  }
-
   const width = useContainerWidth(ref);
-  const columns = Math.max(1, Math.floor(width / (tileSize * 1.2)));
+
+  // Honeycomb: odd rows shift right by half a tile, and rows overlap by the
+  // height of a hexagon's slanted top.
+  const gap = Math.round(tileSize * 0.1);
+  const step = tileSize + gap;
+  const columns = Math.max(
+    1,
+    Math.floor((width - SIDE_PADDING - step / 2 + gap) / step),
+  );
+  const rowOverlap = tileSize * HEX_RATIO * 0.25 - gap * 0.87;
   const rows = chunk(sounds, columns);
 
   return (
     <div ref={ref} className={styles.board}>
-      <HexagonHeader
+      <ControllerHeader
         settings={settings}
-        tileSize={tileSize}
-        onSetTileSize={(num) => setTileSize(num)}
+        size={{ value: tileSize, min: 40, max: 160, onChange: setTileSize }}
       />
-      <div style={{ flex: 1, overflow: "auto", padding: 5 }}>
-        {rows.map((row, i) => (
+      <div className={styles.rows}>
+        {rows.map((row, r) => (
           <div
-            key={i}
+            key={r}
             className={styles.row}
             style={{
-              marginLeft: i % 2 === 1 ? tileSize * 0.6 : "0px",
-              gap: tileSize * 0.12,
+              gap,
+              marginLeft: r % 2 === 1 ? step / 2 : 0,
+              marginBottom: -rowOverlap,
             }}
           >
             {row.map((sound, i) => (
               <HexagonTile
-                key={`${sound?.id ?? i}-${i}`}
+                key={`${sound?.id ?? "empty"}-${r}-${i}`}
                 sound={sound}
                 tileSize={tileSize}
               />

@@ -1,7 +1,8 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(2px);
 
   display: flex;
   align-items: center;
@@ -13,24 +14,62 @@
 .modal-content {
   position: relative;
 
-  background: oklch(from var(--base-color) calc(l * 0.7) c h);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   color: var(--text);
-  padding: 60px 24px 10px;
-  border-radius: 12px;
+  padding: 60px 24px 16px;
+  border-radius: var(--radius);
 
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   min-width: 300px;
-  max-width: 75%;
-  max-height: 75%;
-  overflow: auto;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow: hidden;
 }
 
 .modal-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  background: transparent;
+}
 
-  border: none;
-  background: none;
-  font-size: 24px;
-  cursor: pointer;
+.modal-close:hover {
+  background: var(--surface-3);
+}
+
+/* Action buttons along the bottom, right-aligned */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.footer button {
+  padding: 8px 16px;
+}
+
+/* The content scrolls; the header and footer stay put */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Room for focus rings near the edges */
+  padding: 4px;
+  margin: -4px;
+}
+
+.footer {
+  flex-shrink: 0;
 }

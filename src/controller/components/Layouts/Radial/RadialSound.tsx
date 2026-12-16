@@ -1,74 +1,55 @@
-import HotkeyComponent from "../../../../components/Hotkey/HotkeyComponent";
-import Marquee from "../../../../components/Marquee/Marquee";
+import type { CSSProperties } from "react";
 
-import { Icon } from "@iconify/react";
-import MusicNoteIcon from "../../../../icons/MusicNoteIcon";
+import SoundFace from "../../SoundFace";
+import { PlayingOutline } from "../../NowPlaying";
 
 import styles from "./_styles/Radial.module.css";
 
 type RadialSoundProps = {
   size: number;
+  labelWidth: number;
   x: number;
   y: number;
   sound: Sound | null;
-  hexagon: boolean;
 };
 
+// One sound on the ring. The circle's centre sits exactly on the orbit; the
+// name hangs below it and the hotkey sits on its rim, so neither one shifts
+// the circle.
 export default function RadialSound({
   size,
+  labelWidth,
   x,
   y,
   sound,
-  hexagon,
 }: RadialSoundProps) {
+  const style = {
+    width: size,
+    height: size,
+    left: `calc(50% + ${x}px)`,
+    top: `calc(50% + ${y}px)`,
+    "--label-width": `${labelWidth}px`,
+  } as CSSProperties;
+
+  if (!sound) {
+    return <div className={`${styles.sound} ${styles.empty}`} style={style} />;
+  }
+
   return (
-    <div
-      className={`${styles["radial-sound"]} ${!sound ? styles.empty : ""} ${hexagon ? styles.hex : ""}`}
-      onClick={() => {
-        if (!sound) return;
-        window.electronAPI.sendSound(sound.id.toString());
-      }}
-      style={{
-        width: size,
-        height: size,
-        left: `calc(50% + ${x}px)`,
-        top: `calc(50% + ${y}px)`,
-      }}
+    <button
+      className={styles.sound}
+      style={style}
+      onClick={() => window.electronAPI.playSound(sound.id)}
+      aria-label={`Play ${sound.name}`}
     >
-      {sound && (
-        <div>
-          {sound.icon ? (
-            <Icon
-              icon={sound.icon}
-              className="icon fill"
-              style={{
-                width: size * 0.9,
-                height: size * 0.9,
-                color: sound.color,
-              }}
-            />
-          ) : (
-            <MusicNoteIcon
-              className="icon fill"
-              style={{
-                width: size * 0.9,
-                height: size * 0.9,
-                fill: sound.color,
-              }}
-            />
-          )}
-          {size > 30 && (
-            <>
-              {sound.hotkey && (
-                <HotkeyComponent hotkey={sound.hotkey} compact={true} />
-              )}
-              <div className="grid-gap">
-                <Marquee text={sound.name} />
-              </div>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+      <PlayingOutline soundId={sound.id} shape="circle" size={size} />
+      <SoundFace
+        sound={sound}
+        shape="circle"
+        size={size}
+        label="below"
+        showHotkey
+      />
+    </button>
   );
 }

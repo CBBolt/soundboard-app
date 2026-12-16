@@ -10,9 +10,19 @@ type DropdownItem = {
 type DropdownProps = {
   label: React.ReactNode;
   items: DropdownItem[];
+  triggerClassName?: string; // Defaults to "primary"
+  triggerTooltip?: string;
+  align?: "left" | "right"; // Which edge of the trigger the menu lines up with
 };
 
-export default function Dropdown({ label, items, ...props }: DropdownProps) {
+export default function Dropdown({
+  label,
+  items,
+  triggerClassName = "primary",
+  triggerTooltip,
+  align = "left",
+  ...props
+}: DropdownProps) {
   const [open, setOpen] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +61,14 @@ export default function Dropdown({ label, items, ...props }: DropdownProps) {
     >
       {/* Trigger */}
 
-      <button onClick={() => setOpen((p) => !p)}>{label}</button>
+      <button
+        className={triggerClassName}
+        data-tooltip={triggerTooltip}
+        aria-expanded={open}
+        onClick={() => setOpen((p) => !p)}
+      >
+        {label}
+      </button>
 
       {/* Menu */}
 
@@ -62,18 +79,18 @@ export default function Dropdown({ label, items, ...props }: DropdownProps) {
             position: "absolute",
 
             top: "calc(100% + 6px)",
-            left: 0,
+            [align]: 0,
 
             minWidth: 180,
 
-            background: "#111",
+            background: "var(--surface-2)",
 
-            border: "1px solid #333",
-            borderRadius: 8,
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
 
             overflow: "hidden",
 
-            boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+            boxShadow: "var(--shadow)",
 
             zIndex: 1000,
           }}
@@ -83,6 +100,7 @@ export default function Dropdown({ label, items, ...props }: DropdownProps) {
               {item.button ? (
                 <button
                   key={i}
+                  className="ghost"
                   onClick={() => {
                     item.onClick?.();
                     setOpen(false);
@@ -90,6 +108,8 @@ export default function Dropdown({ label, items, ...props }: DropdownProps) {
                   style={{
                     width: "100%",
                     padding: "10px",
+                    justifyContent: "start",
+                    borderRadius: 0,
                   }}
                 >
                   {item.label}

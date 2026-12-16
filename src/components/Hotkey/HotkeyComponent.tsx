@@ -1,6 +1,8 @@
-import { formatHotkeyParts } from "../../lib/hotkey";
+import { formatHotkey, formatHotkeyParts } from "../../lib/hotkey";
 import styles from "../../styles/HotkeyComponent.module.css";
 
+// A hotkey drawn as keyboard keys. Compact (for the overlay) drops the "+"
+// signs and uses shorter labels.
 export default function HotkeyComponent({
   hotkey,
   compact = false,
@@ -8,18 +10,21 @@ export default function HotkeyComponent({
   hotkey: Hotkey;
   compact?: boolean;
 }) {
-  const hotkeyElements = formatHotkeyParts(hotkey);
+  const parts = formatHotkeyParts(hotkey, compact);
 
   return (
-    <div className={styles.wrapper}>
-      {hotkeyElements.map((el, index) => (
-        <div key={index} className={styles.wrapper}>
-          <div className={`${styles.key} ${compact ? styles.small : ""}`}>
-            {compact ? el.slice(0, 2) : el}
-          </div>
-          {!compact && index < hotkeyElements.length - 1 && <span>+</span>}
-        </div>
+    <span
+      className={`${styles.wrapper} ${compact ? styles.compact : ""}`}
+      aria-label={formatHotkey(hotkey)}
+    >
+      {parts.map((part, index) => (
+        <span key={index} className={styles.wrapper} aria-hidden>
+          <kbd className={styles.key}>{part}</kbd>
+          {!compact && index < parts.length - 1 && (
+            <span className={styles.plus}>+</span>
+          )}
+        </span>
       ))}
-    </div>
+    </span>
   );
 }

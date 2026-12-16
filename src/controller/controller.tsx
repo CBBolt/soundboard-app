@@ -2,6 +2,11 @@ import ReactDOM from "react-dom/client";
 
 import "../index.css";
 import "./controller.css";
-import ModalApp from "./ControllerApp";
+import "../lib/icons/register";
+import ControllerApp from "./ControllerApp";
+import { trackClickThrough, trackWindowDrag } from "./clickThrough";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(<ModalApp />);
+trackClickThrough();
+trackWindowDrag();
+
+ReactDOM.createRoot(document.getElementById("root")!).render(<ControllerApp />);

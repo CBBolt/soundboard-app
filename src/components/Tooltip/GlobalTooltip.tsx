@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import styles from "./_styles/GlobalTooltip.module.css";
 
@@ -11,6 +11,26 @@ type TooltipState = {
 
 const OFFSET = 12;
 const SCREEN_PADDING = 8;
+
+/** Places the tooltip next to the cursor, flipping it to stay on screen. */
+function placeTooltip(el: HTMLElement, x: number, y: number) {
+  const width = el.offsetWidth;
+  const height = el.offsetHeight;
+
+  let left = x + OFFSET;
+  let top = y + OFFSET;
+
+  if (left + width > window.innerWidth - SCREEN_PADDING)
+    left = x - width - OFFSET;
+  if (left < SCREEN_PADDING) left = SCREEN_PADDING;
+
+  if (top + height > window.innerHeight - SCREEN_PADDING)
+    top = y - height - OFFSET;
+  if (top < SCREEN_PADDING) top = SCREEN_PADDING;
+
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
 
 export default function GlobalTooltip() {
   const [tooltip, setTooltip] = useState<TooltipState>({
@@ -26,32 +46,27 @@ export default function GlobalTooltip() {
     const show = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
 
-      const text = target
-        .closest("[data-tooltip]")
-        ?.getAttribute("data-tooltip");
+      const el = target.closest<HTMLElement>("[data-tooltip]");
+      const text = el?.getAttribute("data-tooltip");
 
-      if (!text) {
-        setTooltip((prev) => ({ ...prev, visible: false }));
+      // data-tooltip-overflow: only when the text is cut off (e.g. .truncate)
+      const fits =
+        el?.hasAttribute("data-tooltip-overflow") &&
+        el.scrollWidth <= el.clientWidth;
+
+      if (!text || fits) {
+        setTooltip((prev) =>
+          prev.visible ? { ...prev, visible: false } : prev,
+        );
         return;
       }
 
-      setTooltip({
-        visible: true,
-        text,
-        x: e.clientX,
-        y: e.clientY,
-      });
+      setTooltip({ visible: true, text, x: e.clientX, y: e.clientY });
     };
 
     const move = (e: MouseEvent) => {
       setTooltip((prev) =>
-        prev.visible
-          ? {
-              ...prev,
-              x: e.clientX,
-              y: e.clientY,
-            }
-          : prev,
+        prev.visible ? { ...prev, x: e.clientX, y: e.clientY } : prev,
       );
     };
 
@@ -64,43 +79,17 @@ export default function GlobalTooltip() {
     };
   }, []);
 
+  // Measure after the text renders, before paint, so there's no flicker.
+  useLayoutEffect(() => {
+    if (tooltip.visible && tooltipRef.current) {
+      placeTooltip(tooltipRef.current, tooltip.x, tooltip.y);
+    }
+  }, [tooltip]);
+
   if (!tooltip.visible) return null;
 
-  const tooltipWidth = tooltipRef.current?.offsetWidth ?? 0;
-  const tooltipHeight = tooltipRef.current?.offsetHeight ?? 0;
-
-  let left = tooltip.x + OFFSET;
-  let top = tooltip.y + OFFSET;
-
-  // Right edge
-  if (left + tooltipWidth > window.innerWidth - SCREEN_PADDING) {
-    left = tooltip.x - tooltipWidth - OFFSET;
-  }
-
-  // Left edge fallback
-  if (left < SCREEN_PADDING) {
-    left = SCREEN_PADDING;
-  }
-
-  // Bottom edge
-  if (top + tooltipHeight > window.innerHeight - SCREEN_PADDING) {
-    top = tooltip.y - tooltipHeight - OFFSET;
-  }
-
-  // Top edge fallback
-  if (top < SCREEN_PADDING) {
-    top = SCREEN_PADDING;
-  }
-
   return (
-    <div
-      ref={tooltipRef}
-      className={styles["global-tooltip"]}
-      style={{
-        left,
-        top,
-      }}
-    >
+    <div ref={tooltipRef} className={styles["global-tooltip"]}>
       {tooltip.text}
     </div>
   );

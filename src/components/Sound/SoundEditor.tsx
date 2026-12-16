@@ -1,357 +1,196 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Icon } from "@iconify/react";
 
 import SoundClipEditor from "./SoundClipEditor";
 import IconPicker from "../Icon/IconPicker";
 import Modal from "../Modal/Modal";
-import HotkeyListenerModal from "../Modal/HotkeyListenerModal";
-import TagComponent from "../Tag/TagComponent";
+import ColorSwatches from "../ColorSwatches";
+import HotkeyField from "../Hotkey/HotkeyField";
 
-import SaveIcon from "../../icons/SaveIcon";
 import MusicNoteIcon from "../../icons/MusicNoteIcon";
-import HotkeyWrapper from "../Hotkey/HotkeyWrapper";
 import PencilIcon from "../../icons/PencilIcon";
-import ArrowIcon from "../../icons/ArrowIcon";
-import TagIcon from "../../icons/TagIcon";
-import TrashIcon from "../../icons/TrashIcon";
-import { Icon } from "@iconify/react";
+
+import styles from "../../styles/SoundEditor.module.css";
 
 type Props = {
   sound: Sound;
   allTags: Tag[];
   blob: Blob;
-  allHotkeys: Hotkey[];
   playSound: (sound: Sound) => void;
   stopSound: () => void;
   onSave: (data: Sound) => void;
+  onClose: () => void;
 };
 
-type SoundSettings = {
-  settings: Sound;
-  listeningForHotkey: boolean;
-  removeHotkey: boolean;
-  editSound: boolean;
-  editIcon: boolean;
-  editTags: boolean;
-};
+const DEFAULT_COLOR = "#ffffff";
 
+// Edits a copy of a sound; nothing is stored until Save. Mounted per sound,
+// so the copy never needs re-syncing from props.
 export default function SoundEditor({
   sound,
   allTags,
   blob,
-  allHotkeys,
   playSound,
   stopSound,
   onSave,
+  onClose,
 }: Props) {
-  const [config, setConfig] = useState<SoundSettings>({
-    settings: { ...sound, tags: sound.tags ?? [] },
-    listeningForHotkey: false,
-    removeHotkey: false,
-    editSound: false,
-    editIcon: false,
-    editTags: false,
+  const [draft, setDraft] = useState<Sound>({
+    ...sound,
+    tagIds: sound.tagIds ?? [],
   });
+  const [pickingIcon, setPickingIcon] = useState(false);
 
-  const { name, hotkey, color } = config.settings;
+  const update = (patch: Partial<Sound>) =>
+    setDraft((prev) => ({ ...prev, ...patch }));
 
-  const handleSave = async () => {
-    onSave({ ...config.settings });
-  };
+  const save = () =>
+    onSave({ ...draft, name: draft.name.trim() || sound.name });
 
-  useEffect(() => {
-    setConfig((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        ...sound,
-        tags:
-          sound.tags?.map(
-            (tag) => allTags.find((t) => t.id === tag.id) ?? tag,
-          ) ?? [],
-      },
-    }));
-  }, [sound, allTags]);
+  const toggleTag = (id: number) =>
+    update({
+      tagIds: draft.tagIds?.includes(id)
+        ? draft.tagIds.filter((t) => t !== id)
+        : [...(draft.tagIds ?? []), id],
+    });
 
-  const update =
-    (key: keyof typeof config.settings) =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const { type, value, checked } = e.target;
-
-      setConfig((prev) => ({
-        ...prev,
-        settings: {
-          ...prev.settings,
-          [key]:
-            type === "checkbox"
-              ? checked
-              : type === "number" || type === "range"
-                ? Number(value)
-                : value,
-        },
-      }));
-    };
+  const color = draft.color ?? DEFAULT_COLOR;
 
   return (
     <>
-      <div
-        className="grid-gap"
-        style={{
-          marginTop: 12,
-          gridTemplateColumns: "1fr 0.5fr",
-          alignItems: "start",
-        }}
+      <Modal
+        isOpen
+        onClose={onClose}
+        header={
+          <>
+            <MusicNoteIcon className="icon fill" />
+            <h2>Edit sound</h2>
+          </>
+        }
+        footer={
+          <>
+            <button className="ghost" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="primary" onClick={save}>
+              Save
+            </button>
+          </>
+        }
       >
-        <div className="grid-gap">
-          <label className="flex-gap">
-            Name:
-            <input type="text" value={name} onChange={update("name")} />
-          </label>
-          <HotkeyWrapper
-            hotkey={config.settings.hotkey}
-            onListen={() =>
-              setConfig((prev) => ({ ...prev, listeningForHotkey: true }))
-            }
-            onRemove={() =>
-              setConfig((prev) => ({ ...prev, removeHotkey: true }))
-            }
-          />
-          <div className="flex-gap">
-            <TagIcon className="icon stroke" />
-            <div
-              className="grid-gap grey"
-              style={{
-                gridTemplateColumns: "1fr 0.15fr",
-                borderRadius: 5,
-                padding: 10,
-              }}
+        <div className={styles.editor}>
+          <div className={styles.identity}>
+            <button
+              className={styles.iconPreview}
+              data-tooltip="Change icon"
+              aria-label="Change icon"
+              onClick={() => setPickingIcon(true)}
             >
-              {config.settings.tags && config.settings.tags.length > 0 ? (
-                <div
-                  className="grid-gap"
-                  style={{
-                    gap: 0,
-                    gridTemplateColumns: "repeat(auto-fit, minmax(50px, 1fr))",
-                  }}
-                >
-                  {config.settings.tags.map((t) => (
-                    <TagComponent key={t.id} tag={t} editable={false} />
-                  ))}
-                </div>
+              {draft.icon ? (
+                <Icon icon={draft.icon} className="icon" style={{ color }} />
               ) : (
-                <span>No Tags</span>
+                <MusicNoteIcon className="icon fill" style={{ fill: color }} />
               )}
-
-              <button
-                onClick={() =>
-                  setConfig((prev) => ({ ...prev, editTags: true }))
-                }
-              >
+              <span className={styles.iconBadge} aria-hidden>
                 <PencilIcon className="icon fill" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid-gap">
-          <label className="flex-gap">
-            Color:
-            <input
-              type="color"
-              value={color ?? "#FFFFFF"}
-              onChange={update("color")}
-              style={{ height: "50px" }}
-            />
-          </label>
-          <div className="flex-gap">
-            <label className="flex-gap">
-              Icon:
-              {config.settings.icon ? (
-                <>
-                  <Icon icon={config.settings.icon} className="icon" />
-                </>
-              ) : (
-                <span>None</span>
-              )}
-            </label>
-            <button
-              onClick={() => setConfig((prev) => ({ ...prev, editIcon: true }))}
-            >
-              <PencilIcon className="icon fill" />
+              </span>
             </button>
-            <button
-              onClick={() =>
-                setConfig((prev) => ({
-                  ...prev,
-                  settings: { ...prev.settings, icon: undefined },
-                }))
-              }
-            >
-              <TrashIcon className="icon stroke" />
-            </button>
-          </div>
-        </div>
-
-        <Modal
-          isOpen={config.editTags}
-          onClose={() => setConfig((prev) => ({ ...prev, editTags: false }))}
-          header={
-            <>
-              <PencilIcon className="icon fill" />
-              <h2>Edit Sound Tags</h2>
-            </>
-          }
-        >
-          {allTags.length > 0 ? (
-            <div
-              className="grid-gap"
-              style={{
-                gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))",
-              }}
-            >
-              {allTags.map((t) => (
-                <button
-                  key={t.id}
-                  style={{
-                    border: config.settings.tags?.some((tag) => t.id === tag.id)
-                      ? "1px solid white"
-                      : "",
-                  }}
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      settings: {
-                        ...prev.settings,
-                        tags: prev.settings.tags?.some((tag) => tag.id === t.id)
-                          ? prev.settings.tags?.filter((tag) => t.id !== tag.id)
-                          : [...prev.settings.tags!, t],
-                      },
-                    }))
-                  }
-                >
-                  <TagComponent key={t.id} tag={t} editable={false} />
+            <div className={styles.identityFields}>
+              <input
+                className={styles.nameInput}
+                aria-label="Name"
+                value={draft.name}
+                onChange={(e) => update({ name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") save();
+                }}
+              />
+              <div className={styles.iconActions}>
+                <button className="ghost" onClick={() => setPickingIcon(true)}>
+                  {draft.icon ? "Change icon" : "Choose icon"}
                 </button>
-              ))}
+                {draft.icon && (
+                  <button
+                    className="ghost"
+                    onClick={() => update({ icon: undefined })}
+                  >
+                    Use default icon
+                  </button>
+                )}
+              </div>
             </div>
-          ) : (
-            <div className="flex-gap" style={{ marginLeft: "25%" }}>
-              <TagIcon className="icon stroke" />
-              No Tags
-            </div>
-          )}
-          <div
-            className="icon-btn"
-            style={{ position: "absolute", top: 10, right: 50 }}
-            onClick={() => setConfig((prev) => ({ ...prev, editTags: false }))}
-          >
-            <ArrowIcon className="icon stroke" />
           </div>
-        </Modal>
 
-        <Modal
-          isOpen={config.editIcon}
-          onClose={() => setConfig((prev) => ({ ...prev, editIcon: false }))}
-          header={
-            <>
-              <Icon icon={"mdi:account"} className="icon fill" />
-              <span>Icon Picker</span>
-            </>
-          }
-        >
-          <IconPicker
-            onSelect={(name) =>
-              setConfig((prev) => ({
-                ...prev,
-                settings: { ...prev.settings, icon: name },
-                editIcon: false,
-              }))
-            }
-          />
-        </Modal>
+          <div className={styles.row}>
+            <span className={styles.label}>Color</span>
+            <ColorSwatches
+              value={color}
+              onChange={(c) => update({ color: c })}
+            />
+          </div>
 
-        <HotkeyListenerModal
-          allHotkeys={allHotkeys}
-          remove={config.removeHotkey}
-          listening={config.listeningForHotkey}
-          onSave={(hotkey) =>
-            setConfig((prev) => ({
-              ...prev,
-              settings: { ...prev.settings, hotkey },
-            }))
-          }
-          onSaveClose={() =>
-            setConfig((prev) => ({ ...prev, listeningForHotkey: false }))
-          }
-          onRemove={() =>
-            setConfig((prev) => ({
-              ...prev,
-              settings: { ...prev.settings, hotkey: undefined },
-            }))
-          }
-          onRemoveClose={() =>
-            setConfig((prev) => ({ ...prev, removeHotkey: false }))
-          }
-        />
-      </div>
+          <div className={styles.row}>
+            <span className={styles.label}>Hotkey</span>
+            <HotkeyField
+              ownerId={`sound:${sound.id}`}
+              value={draft.hotkey}
+              onChange={(hotkey) => update({ hotkey })}
+            />
+          </div>
 
-      {config.editSound && (
-        <>
-          <div className="seperator" />
-          <SoundClipEditor
-            show={config.editSound}
-            blob={blob}
-            sound={sound}
-            playSound={playSound}
-            stopSound={stopSound}
-            onChange={(data) =>
-              setConfig((prev) => ({
-                ...prev,
-                settings: { ...prev.settings, ...data },
-              }))
-            }
-          />
-        </>
-      )}
+          <div className={styles.row}>
+            <span className={styles.label}>Tags</span>
+            {allTags.length > 0 ? (
+              <div className={styles.tags}>
+                {allTags.map((t) => {
+                  const on = !!draft.tagIds?.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      className={`${styles.tag} ${on ? styles.tagOn : ""}`}
+                      aria-pressed={on}
+                      onClick={() => toggleTag(t.id)}
+                    >
+                      <span
+                        className={styles.dot}
+                        style={{ background: t.color }}
+                      />
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className={`muted ${styles.none}`}>
+                No tags yet. Create some in the Tags tab.
+              </span>
+            )}
+          </div>
 
-      <div
-        className="flex-gap"
-        style={{
-          position: "absolute",
-          top: 0,
-          right: 50,
-          justifyContent: "center",
-          marginTop: "10px",
-        }}
-      >
-        <div
-          className="icon-btn"
-          onClick={() =>
-            setConfig((prev) => ({ ...prev, editSound: !prev.editSound }))
-          }
-          data-tooltip="Edit Sound"
-        >
-          <MusicNoteIcon
-            className="icon fill"
-            style={{
-              fill: config.editSound
-                ? "oklch(from var(--base-color) calc(l * 0.5) c h)"
-                : "",
-            }}
-          />
+          <section className={styles.section}>
+            <h3>Trim & volume</h3>
+            <SoundClipEditor
+              blob={blob}
+              sound={sound}
+              playSound={(s) => playSound({ ...draft, ...s, id: sound.id })}
+              stopSound={stopSound}
+              onChange={(data) => update(data)}
+            />
+          </section>
         </div>
-        <div
-          className="icon-btn"
-          onClick={async () => {
-            await handleSave();
-            if (hotkey)
-              window.electronAPI.registerHotkey(hotkey, {
-                type: "sound",
-                soundId: sound.id.toString(),
-              });
+      </Modal>
+
+      {pickingIcon && (
+        <IconPicker
+          value={draft.icon}
+          color={color}
+          onSelect={(name) => {
+            update({ icon: name });
+            setPickingIcon(false);
           }}
-        >
-          <SaveIcon className="icon fill" />
-        </div>
-      </div>
+          onClose={() => setPickingIcon(false)}
+        />
+      )}
     </>
   );
 }

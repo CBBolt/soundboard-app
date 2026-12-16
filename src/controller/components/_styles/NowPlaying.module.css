@@ -1,0 +1,63 @@
+/* ---------- Progress ring (SVG) ---------- */
+
+.ringTrack {
+  fill: none;
+  stroke: oklch(from var(--accent) l c h / 0.25);
+  stroke-width: 3;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw linear forwards;
+}
+
+.ring.unknown {
+  stroke-dashoffset: 0;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .ring.unknown {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Outline ring for HTML tiles (radial, grid, hex) ---------- */
+
+.outline {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The line width comes from the SVG (see PlayingOutline) */
+.outline .ring,
+.outline .ringTrack {
+  stroke-width: inherit;
+}

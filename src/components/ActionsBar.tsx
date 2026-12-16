@@ -1,124 +1,83 @@
+import { audioEngine } from "../audio/AudioEngine";
+import { formatHotkey } from "../lib/hotkey";
+import { useLibrary } from "../store/library";
+import { uiActions, useUI } from "../store/ui";
 import HotkeyComponent from "./Hotkey/HotkeyComponent";
-import HoverDropdown from "./HoverDropdown";
 
 import GearIcon from "../icons/GearIcon";
 import OverlayIcon from "../icons/OverlayIcon";
 import QuestionIcon from "../icons/QuestionIcon";
+import SpeakerIcon from "../icons/SpeakerIcon";
 import SquareIcon from "../icons/SquareIcon";
 
-type Props = {
-  settings: Settings | undefined;
-  VBDetected: VBDetected;
-  overlay: boolean;
-  stopAll: () => void;
-  instructions: () => void;
-  toggleOverlay: () => void;
-  showSettings: () => void;
-};
+import styles from "./_styles/ActionsBar.module.css";
 
-export default function ActionsBar({
-  settings,
-  VBDetected,
-  overlay,
-  stopAll,
-  instructions,
-  toggleOverlay,
-  showSettings,
-}: Props) {
+/** The app's header: title on the left, actions on the right. */
+export default function ActionsBar() {
+  const settings = useLibrary((s) => s.settings);
+  const overlay = useUI((s) => s.controllerVisible);
+  const stopHotkey = settings?.stopHotkey;
+
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: 10,
-        background:
-          "oklch(from var(--base-color) calc(l * 0.7) calc(c * 1.5) h)",
-        borderRadius: "5px",
-        boxShadow: "black 1px 1px 10px 1px",
-        margin: "10px 0px",
-      }}
-    >
-      <div>
-        <h1 style={{ marginBottom: 0 }}>Soundboard</h1>
-        <span style={{ fontSize: "small" }}>V 2.0.2</span>
-      </div>
-      <div className="flex-gap">
+    <header className={styles.header}>
+      <h1 className={styles.title}>Soundboard</h1>
+
+      <div className={styles.actions}>
         <button
-          onClick={toggleOverlay}
-          className="grey"
-          data-tooltip={
-            overlay ? "Close Controller Overlay" : "Open Controller Overlay"
-          }
+          // The main process confirms the change via onControllerVisibility.
+          onClick={() => window.electronAPI.setControllerVisible(!overlay)}
+          className={overlay ? "selected" : ""}
+          data-tooltip={overlay ? "Hide the overlay" : "Show the overlay"}
           data-tour="overlay-controller"
         >
           <OverlayIcon
             className="icon fill sml"
-            style={{
-              fill: overlay ? "var(--base-color)" : "",
-              stroke: overlay ? "white" : "",
-            }}
+            style={{ fill: overlay ? "var(--accent)" : "" }}
           />
         </button>
-        <HoverDropdown
-          label={
-            <QuestionIcon
-              className="icon sml fill"
-              data-tooltip="Help"
-              data-tour="help"
-            />
-          }
-          items={[
-            {
-              label: (
-                <div className="panel">
-                  <div className="flex-gap">
-                    <div
-                      style={{
-                        background: VBDetected.vbCable ? "lime" : "red",
-                        borderRadius: "100%",
-                        height: "5px",
-                        width: "5px",
-                      }}
-                    />
-                    VB Cable
-                  </div>
-                  <div className="flex-gap">
-                    <div
-                      style={{
-                        background: VBDetected.voicemeeter ? "lime" : "red",
-                        borderRadius: "100%",
-                        height: "5px",
-                        width: "5px",
-                      }}
-                    />
-                    VoiceMeeter
-                  </div>
-                </div>
-              ),
-            },
-            {
-              label: <>Help</>,
-              button: true,
-              dataTour: "help-btn",
-              onClick: instructions,
-            },
-          ]}
-        />
         <button
-          onClick={showSettings}
+          onClick={() => uiActions.openModal("audio")}
+          data-tooltip="Audio routing"
+          data-tour="audio-routing"
+        >
+          <SpeakerIcon className="icon sml stroke" />
+        </button>
+        <button
+          onClick={() => uiActions.openModal("help")}
+          data-tooltip="Help"
+          data-tour="help"
+        >
+          <QuestionIcon className="icon sml fill" />
+        </button>
+        <button
+          onClick={() => uiActions.openModal("settings")}
           data-tooltip="Settings"
           data-tour="settings"
         >
           <GearIcon className="icon sml stroke" />
         </button>
-        <button onClick={stopAll}>
-          <div className="flex-gap">
-            <SquareIcon className="icon fill sml" />
-            <span>All</span>
-            {settings && <HotkeyComponent hotkey={settings.stopHotkey} />}
-          </div>
+        <button
+          className={`danger ${styles.stop}`}
+          onClick={audioEngine.stopAll}
+          data-tooltip={
+            stopHotkey
+              ? `Stop all sounds (${formatHotkey(stopHotkey)})`
+              : "Stop all sounds"
+          }
+          aria-label="Stop all sounds"
+        >
+          <SquareIcon
+            className="icon fill sml"
+            style={{ fill: "var(--danger)" }}
+          />
+          <span className={styles.stopLabel}>Stop all</span>
+          {stopHotkey && (
+            <span className={styles.stopLabel}>
+              <HotkeyComponent hotkey={stopHotkey} />
+            </span>
+          )}
         </button>
       </div>
-    </div>
+    </header>
   );
 }

@@ -1,56 +1,49 @@
-import Marquee from "../../../../components/Marquee/Marquee";
-import HotkeyComponent from "../../../../components/Hotkey/HotkeyComponent";
+import type { CSSProperties } from "react";
 
-import { Icon } from "@iconify/react";
-import MusicNoteIcon from "../../../../icons/MusicNoteIcon";
+import SoundFace from "../../SoundFace";
+import { PlayingOutline } from "../../NowPlaying";
 
 import styles from "./_styles/BoardTile.module.css";
 
-type TilePrpos = {
+type BoardTileProps = {
   sound: Sound | null;
   tileSize: number;
 };
 
-export default function BoardTile({ sound, tileSize }: TilePrpos) {
+// Corner radius, shared with the now-playing outline so they line up.
+const RADIUS = 14;
+
+export default function BoardTile({ sound, tileSize }: BoardTileProps) {
+  const style = {
+    width: tileSize,
+    height: tileSize,
+    borderRadius: RADIUS,
+  } as CSSProperties;
+
+  if (!sound) {
+    return <div className={`${styles.tile} ${styles.empty}`} style={style} />;
+  }
+
   return (
-    <div
+    <button
       className={styles.tile}
-      style={{ width: tileSize, height: tileSize }}
-      onClick={() => {
-        if (!sound) return;
-        window.electronAPI.sendSound(sound.id.toString());
-      }}
+      style={style}
+      onClick={() => window.electronAPI.playSound(sound.id)}
+      aria-label={`Play ${sound.name}`}
     >
-      {sound && (
-        <div className="grid-gap">
-          <div>
-            {sound.icon ? (
-              <Icon
-                icon={sound.icon}
-                className="icon fill"
-                style={{
-                  color: sound.color,
-                  width: tileSize * 0.5,
-                  height: tileSize * 0.5,
-                }}
-              />
-            ) : (
-              <MusicNoteIcon
-                className="icon fill"
-                style={{
-                  fill: sound.color,
-                  width: tileSize * 0.5,
-                  height: tileSize * 0.5,
-                }}
-              />
-            )}
-          </div>
-          {tileSize >= 90 && sound.hotkey && (
-            <HotkeyComponent hotkey={sound.hotkey} compact={true} />
-          )}
-          {tileSize >= 100 && <Marquee text={sound.name} />}
-        </div>
-      )}
-    </div>
+      <PlayingOutline
+        soundId={sound.id}
+        shape="rect"
+        size={tileSize}
+        radius={RADIUS}
+      />
+      <SoundFace
+        sound={sound}
+        shape="rect"
+        size={tileSize}
+        label={tileSize >= 80 ? "inside" : "none"}
+        showHotkey={tileSize >= 90}
+      />
+    </button>
   );
 }

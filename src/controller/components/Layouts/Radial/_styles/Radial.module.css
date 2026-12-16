@@ -1,162 +1,131 @@
-.wrapper {
+/* ============================================================
+   Hub: move handle in the middle, buttons on the four sides.
+   Sized by --hub (set from RadialLayout).
+   ============================================================ */
+.hub {
+  --reach: calc(var(--hub) * 0.33);
+
   position: fixed;
   top: 50%;
   left: 50%;
+  width: var(--hub);
+  height: var(--hub);
   transform: translate(-50%, -50%);
 
-  width: var(--size);
-  height: var(--size);
-}
-
-.control,
-.hover {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-}
-
-/* CENTER CONTROL */
-.control {
-  position: absolute;
-  inset: 0;
-
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--ov-line);
+  background: var(--ov-surface);
+  box-shadow: var(--ov-shadow);
 
-  transition: transform 0.2s ease;
-}
-
-.control.hex {
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  border-radius: 0;
-}
-
-/* HOVER LAYER */
-.hover {
-  position: absolute;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-
-  gap: calc(var(--size) * 0.05);
-
-  opacity: 0;
+  opacity: 0.55;
   transition: opacity 0.2s ease;
-
-  pointer-events: none;
 }
 
-.open {
+.hub:hover,
+.hub:focus-within {
   opacity: 1;
-  pointer-events: auto;
 }
 
-/* keep open when interacting .wrapper:hover .hover,
-.hover:hover {
-  opacity: 1;
-  pointer-events: auto;
-} */
+/* Placed around the middle; the look comes from .ov-btn (controller.css). */
+.hub .hubBtn,
+.hub .handle {
+  --btn: max(30px, calc(var(--hub) * 0.22));
 
-.wrapper:hover .control {
-  transform: scale(1.02);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
-/* TOP LABEL */
-.topLabel {
+.hub .hubBtn:active {
+  transform: translate(-50%, -50%) scale(0.94);
+}
+
+.hub .top {
+  top: calc(50% - var(--reach));
+}
+.hub .bottom {
+  top: calc(50% + var(--reach));
+}
+.hub .left {
+  left: calc(50% - var(--reach));
+}
+.hub .right {
+  left: calc(50% + var(--reach));
+}
+
+.hub .handle {
+  --btn: calc(var(--hub) * 0.3);
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* Page dots, just under the hub. */
+.dots {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  /* margin-bottom: calc(var(--size) * 0.08); */
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--ov-surface);
+  transform: translateX(-50%);
 }
 
-/* MIDDLE ROW */
-.middleRow {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  gap: calc(var(--size) * 0.08);
-}
-
-/* CENTER NUMBER */
-.center {
-  width: calc(var(--size) * 0.35);
-  height: calc(var(--size) * 0.35);
-  aspect-ratio: 1;
-
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* BUTTONS */
-.hover button {
-  background: transparent;
+.dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
   border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-}
-
-/* BOTTOM STOP */
-.bottom {
-  margin-top: calc(var(--size) * 0.05);
-}
-
-.stopBtn {
   border-radius: 50%;
+  background: rgb(255 255 255 / 0.35);
 }
 
-.radial-sound {
+.dot:hover {
+  background: rgb(255 255 255 / 0.7);
+}
+
+.dotOn,
+.dotOn:hover {
+  background: var(--accent);
+}
+
+/* ============================================================
+   Sounds on the ring. The element is exactly the circle, centred
+   on its orbit point; label and hotkey hang off it.
+   ============================================================ */
+.sound {
+  position: fixed;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transform: translate(-50%, -50%);
+
+  border: 2px solid var(--ov-line);
+  border-radius: 50%;
+  background: var(--ov-surface);
+  box-shadow: var(--ov-shadow);
   color: white;
   cursor: pointer;
 
-  position: fixed;
-  transform: translate(-50%, -50%);
-
-  align-items: center;
-
-  background-color: rgba(255, 255, 255, 0.2);
-  border-radius: 100%;
-
-  transition: 0.3s transform ease;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.radial-sound.hex {
-  border-radius: 0;
-  background-color: transparent;
+.sound:not(.empty):hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  border-color: var(--accent);
 }
 
-.radial-sound.hex::before {
-  content: "";
-
-  position: absolute;
-  inset: 0;
-
-  background-color: rgba(255, 255, 255, 0.2);
-
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-
-  z-index: -1;
+.sound:not(.empty):active {
+  transform: translate(-50%, -50%) scale(1.02);
 }
 
-.radial-sound.empty.hex::before {
-  background-color: rgba(0, 0, 0, 0.2);
-}
-
-.radial-sound.empty {
-  background-color: transparent;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-}
-
-.radial-sound.hex.empty {
-  border: 0;
-}
-
-.radial-sound:not(.empty):hover {
-  transform: translate(-50%, -50%) scale(1.1);
+.sound.empty {
+  border: 2px dashed rgb(255 255 255 / 0.18);
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
 }

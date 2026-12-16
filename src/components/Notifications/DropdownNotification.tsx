@@ -1,40 +1,40 @@
-import { useEffect, useRef, useState } from "react";
-import { useEventBus } from "../../contexts/GlobalEventContext";
+import { useEffect, useState } from "react";
 
+import {
+  useNotifications,
+  type AppNotification,
+} from "../../store/notifications";
 import styles from "./_styles/Notification.module.css";
-import type { NotificationProps } from "./_types/notification";
+
+const VISIBLE_MS = 3000;
+const SLIDE_OUT_MS = 250;
 
 export default function DropdownNotification({
   notification,
 }: {
-  notification: NotificationProps;
+  notification: AppNotification;
 }) {
-  const bus = useEventBus();
+  const dismiss = useNotifications((s) => s.dismiss);
   const [visible, setVisible] = useState(false);
   const { id, message, status, persistent } = notification;
 
-  const notificationRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
-    setVisible(true);
+    // Show on the next frame so the slide-in transition runs.
+    const frame = requestAnimationFrame(() => setVisible(true));
+    if (persistent) return () => cancelAnimationFrame(frame);
 
-    if (!persistent) {
-      const hide = setTimeout(() => setVisible(false), 3000);
+    const hide = setTimeout(() => setVisible(false), VISIBLE_MS);
+    const remove = setTimeout(() => dismiss(id), VISIBLE_MS + SLIDE_OUT_MS);
 
-      const remove = setTimeout(() => {
-        bus.emit("remove-notification", id);
-      }, 3250);
-
-      return () => {
-        clearTimeout(hide);
-        clearTimeout(remove);
-      };
-    }
-  }, [bus, id, persistent]);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(hide);
+      clearTimeout(remove);
+    };
+  }, [dismiss, id, persistent]);
 
   return (
     <div
-      ref={notificationRef}
       className={`${styles.notification} ${visible ? styles.show : ""} ${styles[status]}`}
     >
       <div className={styles["notification-body"]}>
@@ -43,7 +43,7 @@ export default function DropdownNotification({
           className={styles["close-button"]}
           onClick={(e) => {
             e.stopPropagation();
-            bus.emit("remove-notification", id);
+            dismiss(id);
           }}
         >
           X

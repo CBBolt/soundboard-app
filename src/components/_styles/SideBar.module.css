@@ -1,0 +1,201 @@
+/* Collapsed: a slim icon rail. Open: icon + label rows and the overlay card. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 60px;
+  height: 100%;
+  padding: 10px 8px;
+  overflow: hidden;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+  transition: width 0.2s ease;
+}
+
+.sidebar.open {
+  width: 210px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.navItem:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.navItem :global(.icon) {
+  flex-shrink: 0;
+}
+
+.navItem :global(.icon.fill) {
+  fill: var(--text-muted);
+}
+
+.navItem :global(.icon.stroke) {
+  stroke: var(--text-muted);
+}
+
+.navItem:hover :global(.icon.fill),
+.active :global(.icon.fill) {
+  fill: var(--accent);
+}
+
+.navItem:hover :global(.icon.stroke),
+.active :global(.icon.stroke) {
+  stroke: var(--accent);
+}
+
+.active,
+.active:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ---------- Overlay card ---------- */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.showing {
+  color: var(--text);
+}
+
+.showing::before {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.board {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.layoutIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.layoutIcon :global(.icon.fill) {
+  fill: var(--accent);
+}
+
+.layoutIcon :global(.icon.stroke) {
+  stroke: var(--accent);
+}
+
+.boardText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.boardName {
+  font-weight: 600;
+}
+
+.boardMeta {
+  font-size: 12px;
+}
+
+.cardActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.cardActions button,
+.card > button {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+/* ---------- Collapse toggle ---------- */
+.toggle {
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toggle:hover .chevron {
+  stroke: var(--text);
+}

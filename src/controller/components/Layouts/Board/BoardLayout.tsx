@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
-import { useContainerWidth } from "../../../../lib/helpers";
+import { useState } from "react";
+
 import BoardTile from "./BoardTile";
-import BoardHeader from "./BoardHeader";
+import ControllerHeader from "../ControllerHeader";
 
 type BoardLayoutProps = {
   settings: Settings;
@@ -11,31 +11,32 @@ type BoardLayoutProps = {
 export default function BoardLayout({ settings, sounds }: BoardLayoutProps) {
   const [tileSize, setTileSize] = useState(100);
 
-  const ref = useRef<HTMLDivElement>(null!);
-  const width = useContainerWidth(ref);
-
   return (
     <div
-      ref={ref}
-      className="flex-gap"
-      style={{ height: "100%", flexDirection: "column", overflow: "hidden" }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        overflow: "hidden",
+      }}
     >
-      <BoardHeader
-        width={width}
+      <ControllerHeader
         settings={settings}
-        tileSize={tileSize}
-        onSetTileSize={(num) => setTileSize(num)}
+        size={{ value: tileSize, min: 40, max: 200, onChange: setTileSize }}
       />
       <div
-        className="grid-gap"
         style={{
+          display: "grid",
           flex: 1,
           minHeight: 0,
           width: "100%",
-          padding: 5,
+          boxSizing: "border-box",
+          // Room for the hotkey badges and hover growth at the edges.
+          padding: "4px 10px 10px",
+          gap: 10,
           overflow: "auto",
           alignContent: "start",
-          gridTemplateColumns: `repeat(auto-fit, ${tileSize}px)`,
+          gridTemplateColumns: `repeat(auto-fill, ${tileSize}px)`,
         }}
       >
         {sounds.map((s, i) => (

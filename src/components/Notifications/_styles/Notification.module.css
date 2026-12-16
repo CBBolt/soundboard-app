@@ -25,10 +25,11 @@
   font-weight: 600;
   color: var(--text);
 
-  background: rgba(20, 20, 20, 0.75);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   backdrop-filter: blur(10px);
 
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow);
 
   opacity: 0;
   transform: translateY(-12px) scale(0.98);
@@ -79,7 +80,7 @@
 }
 
 .INFO {
-  background: var(--base-color);
+  background: var(--accent);
 }
 
 .SUCCESS {

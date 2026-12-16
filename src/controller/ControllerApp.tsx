@@ -3,53 +3,62 @@ import BoardLayout from "./components/Layouts/Board/BoardLayout";
 import RadialLayout from "./components/Layouts/Radial/RadialLayout";
 import ConstellationLayout from "./components/Layouts/Constellation/ConstellationLayout";
 import HexagonLayout from "./components/Layouts/Hexagon/HexagonLayout";
-import DefaultHeader from "./components/Layouts/DefaultHeader";
+import ControllerHeader from "./components/Layouts/ControllerHeader";
+import { syncPlaybackFromMain } from "../store/playback";
+import GlobalTooltip from "../components/Tooltip/GlobalTooltip";
 
 export default function ControllerApp() {
-  const [sounds, setSounds] = useState<Sound[]>([]);
+  const [library, setLibrary] = useState<Library | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [boardData, setBoardData] = useState<Board | null>(null);
 
-  const loadSounds = async () => {
-    const savedSounds = await window.electronAPI.getSounds();
+  // Load once, then follow changes pushed by the main process.
+  useEffect(() => {
+    const api = window.electronAPI;
 
-    setSounds(savedSounds);
-  };
+    api.getLibrary().then(setLibrary);
+    api.getSettings().then(setSettings);
 
-  const loadSettings = async () => {
-    const settings = await window.electronAPI.readSettings();
+    const unsubscribeLibrary = api.onLibraryChanged(setLibrary);
+    const unsubscribeSettings = api.onSettingsChanged(setSettings);
 
-    setSettings(settings);
-  };
+    return () => {
+      unsubscribeLibrary();
+      unsubscribeSettings();
+    };
+  }, []);
 
-  const reload = async () => {
-    await loadSettings();
-    await loadSounds();
-  };
+  // Follow what the main window is playing, to light up tiles.
+  useEffect(() => syncPlaybackFromMain(), []);
 
-  const getSoundsFromId = (soundIds: number[]) => {
-    if (!sounds.length || !soundIds) return [];
-    else {
-      return soundIds.map(
-        (s) => sounds.find((sound) => s === sound.id) ?? null,
-      );
+  // Same theme as the main window: index.css derives everything from --base-color.
+  const baseColor = settings?.baseColor;
+  useEffect(() => {
+    if (baseColor) {
+      document.documentElement.style.setProperty("--base-color", baseColor);
     }
-  };
+  }, [baseColor]);
+
+  const board = library?.boards.find(
+    (b) => b.id === settings?.controllerBoardId,
+  );
 
   const renderBody = () => {
-    if (!boardData || !settings) {
+    if (!library || !settings || !board) {
       return (
         <div className="grid-gap">
-          <DefaultHeader settings={settings!} stop={false} />
+          {settings && <ControllerHeader settings={settings} stop={false} />}
           <div>No Board Loaded</div>
         </div>
       );
     }
 
-    const boardSounds = getSoundsFromId(boardData.sounds);
-    const key = `${boardData.id}-${boardData.layout}`;
+    // Empty slots (id 0) stay as null so layouts keep their positions.
+    const boardSounds = board.sounds.map(
+      (id) => library.sounds.find((s) => s.id === id) ?? null,
+    );
+    const key = `${board.id}-${board.layout}`;
 
-    switch (boardData.layout) {
+    switch (board.layout) {
       case "BOARD":
         return (
           <BoardLayout key={key} settings={settings} sounds={boardSounds} />
@@ -72,25 +81,18 @@ export default function ControllerApp() {
         );
 
       default:
-        return <span>Unknown layout: {String(boardData.layout)}</span>;
+        return <span>Unknown layout: {String(board.layout)}</span>;
     }
   };
 
-  useEffect(() => {
-    reload();
-  }, []);
-
-  useEffect(() => {
-    const unsubscribe = window.electronAPI.onMainRecieved(async (data) => {
-      if (data.message === "reload") reload();
-      else if (data.message === "board_data") {
-        reload();
-        setBoardData(data.data as Board);
-      }
-    });
-
-    return unsubscribe;
-  }, []);
-
-  return <div className="backdrop">{renderBody()}</div>;
+  return (
+    <div className="backdrop">
+      {renderBody()}
+      <GlobalTooltip />
+      <div
+        className="resize-grip"
+        data-tooltip="Drag to resize, double-click to reset"
+      />
+    </div>
+  );
 }

@@ -1,26 +1,53 @@
+/* Bundled with the app (no Google Fonts request), so it works offline. */
+@import "@fontsource-variable/space-grotesk";
+
+/* ============================================================
+   Theme
+   Everything derives from --base-color, the color picked in
+   Settings (set on :root by useAppStartup). It becomes the accent;
+   surfaces are dark and only faintly tinted with its hue, so any
+   pick (even white or a very dark color) stays readable.
+   ============================================================ */
 :root {
-  --base-color: white;
+  --base-color: #ffffff;
 
-  --text: black;
-  --bg: linear-gradient(
-    180deg,
-    oklch(from var(--base-color) calc(l * 1.15) c h),
-    var(--base-color),
-    oklch(from var(--base-color) calc(l * 0.75) c h)
+  /* Accent: the base color pulled into a lightness range that reads on dark */
+  --accent: oklch(from var(--base-color) clamp(0.6, l, 0.76) c h);
+  --accent-hover: oklch(from var(--accent) calc(l + 0.06) c h);
+  --accent-soft: oklch(from var(--accent) l c h / 0.18);
+  /* Text on the accent: white on darker accents, near-black on lighter ones */
+  --on-accent: oklch(
+    from var(--accent) clamp(0.15, calc((0.72 - l) * 100), 1) 0 0
   );
-  --accent: oklch(from var(--base-color) l calc(c * 1.5) h);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --dark-panel: oklch(from var(--base-color) calc(l * 0.2) c h);
+  /* Dark surfaces, from the window background up to hovered controls */
+  --surface-0: oklch(from var(--base-color) 0.15 min(c, 0.02) h);
+  --surface-1: oklch(from var(--base-color) 0.19 min(c, 0.024) h);
+  --surface-2: oklch(from var(--base-color) 0.23 min(c, 0.026) h);
+  --surface-3: oklch(from var(--base-color) 0.28 min(c, 0.03) h);
+  --border: oklch(from var(--base-color) 0.34 min(c, 0.03) h);
 
-  --sans: "Space Grotesk", sans-serif;
+  --text: oklch(from var(--base-color) 0.95 min(c, 0.01) h);
+  --text-muted: oklch(from var(--base-color) 0.72 min(c, 0.02) h);
 
-  font: 18px/145% var(--sans);
+  --danger: oklch(0.64 0.2 25);
+  --danger-soft: oklch(0.64 0.2 25 / 0.18);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+
+  /* Older names still used by a few components */
+  --bg: var(--surface-0);
+  --dark-panel: var(--surface-1);
+
+  --sans: "Space Grotesk Variable", "Space Grotesk", sans-serif;
+
+  font: 16px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: light dark;
+  color-scheme: dark;
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface-0);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -30,11 +57,9 @@
 }
 
 #root {
-  /* width: 1126px; */
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
-  border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -47,100 +72,139 @@ body {
 
 h1,
 h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+  font-weight: 600;
+  color: var(--text);
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+  font-size: 32px;
+  letter-spacing: -0.8px;
+  margin: 12px 0 0;
 }
+
 h2 {
-  font-size: 24px;
+  font-size: 20px;
   line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+  letter-spacing: -0.2px;
+  margin: 0;
 }
+
 p {
   margin: 0;
 }
 
 a {
-  background-color: var(--base-color);
-  color: var(--text);
-  border-radius: 5px;
+  color: var(--accent);
 }
 
-select {
-  background-image:
-    linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.08),
-      rgba(255, 255, 255, 0.03)
-    ),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-
-  background-repeat: no-repeat, no-repeat;
-
-  background-position:
-    0 0,
-    right 12px center;
-
-  background-size: auto, 14px;
+/* ============================================================
+   Scrollbars
+   ============================================================ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-option {
-  background: var(--base-color);
-  color: var(--text);
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-input:not([type="range"]),
+::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border);
+}
+
+/* ============================================================
+   Form fields
+   ============================================================ */
+input:not([type="range"]):not([type="color"]),
 select,
 textarea {
   appearance: none;
-
+  box-sizing: border-box;
   width: 100%;
+  padding: 9px 12px;
 
-  padding: 10px 14px;
-
-  border-radius: 5px;
-
-  border: 1px solid oklch(from var(--base-color) calc(l * 0.85) calc(c * 0.8) h);
-
-  background:
-    linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.08),
-      rgba(255, 255, 255, 0.03)
-    ),
-    oklch(from var(--bg) calc(l * 1.05) c h);
-
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
   color: var(--text);
-
-  cursor: pointer;
-
   font: inherit;
 
   transition:
     border-color 120ms ease,
-    box-shadow 120ms ease,
-    background 120ms ease,
-    transform 80ms ease;
-
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.05),
-    0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow 120ms ease;
 }
 
+select {
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  cursor: pointer;
+}
+
+option {
+  background: var(--surface-1);
+  color: var(--text);
+}
+
+input:not([type="range"]):not([type="color"]):hover,
+select:hover,
+textarea:hover {
+  border-color: oklch(from var(--border) calc(l + 0.08) c h);
+}
+
+input:not([type="range"]):not([type="color"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Color pickers: a rounded swatch instead of the default grey box */
+input[type="color"] {
+  appearance: none;
+  width: 100%;
+  min-width: 48px;
+  height: 38px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  cursor: pointer;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+/* Range sliders */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -152,112 +216,58 @@ input[type="range"] {
 
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;
-  background: #2a2a2a;
-  border-radius: 999px;
-}
-
-input[type="range"]::-moz-range-track {
-  height: 6px;
-  background: #2a2a2a;
+  background: var(--surface-3);
   border-radius: 999px;
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px; /* centers the thumb on the track */
   border-radius: 50%;
-  background: white;
-
-  margin-top: -6px; /* centers thumb on track */
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--surface-0);
   transition: transform 0.15s ease;
 }
 
-input[type="range"]::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: white;
-  border: none;
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
 }
 
-/* hover */
-input:hover,
-select:hover,
-textarea:hover {
-  border-color: oklch(from var(--accent) calc(l * 1.1) calc(c * 1.1) h);
-}
-
-/* focus */
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--accent);
-
-  box-shadow:
-    0 0 0 3px oklch(from var(--accent) l c h / 0.25),
-    0 4px 12px rgba(0, 0, 0, 0.2);
-
-  background:
-    linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.12),
-      rgba(255, 255, 255, 0.05)
-    ),
-    oklch(from var(--bg) calc(l * 1.08) c h);
-}
-
-/* click */
-input:active,
-select:active,
-textarea:active {
-  transform: translateY(1px);
-}
-
-/* placeholder */
-input::placeholder,
-textarea::placeholder {
-  color: oklch(from var(--text) l c h / 0.5);
-}
-
-/* disabled */
-input:disabled,
-select:disabled,
-textarea:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
+/* ============================================================
+   Buttons
+   Neutral by default; .primary for the main action, .danger for
+   destructive ones, .ghost for icon buttons that sit on a panel.
+   ============================================================ */
 button,
 .icon-btn {
   appearance: none;
-
-  border: none;
-  border-radius: 5px;
-
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px;
 
-  font: inherit;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
   color: var(--text);
+  font: inherit;
   font-weight: 600;
-
-  background: oklch(from var(--accent) calc(l * 1.1) c h);
-
   cursor: pointer;
 
   transition:
-    transform 80ms ease,
-    filter 120ms ease,
-    box-shadow 120ms ease;
-
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
 }
 
 button:hover,
 .icon-btn:hover {
-  filter: brightness(0.8);
+  background: oklch(from var(--surface-3) calc(l + 0.05) c h);
 }
 
 button:active,
@@ -265,22 +275,85 @@ button:active,
   transform: translateY(1px);
 }
 
+button:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.grey {
-  color: white;
-  background: var(--dark-panel);
+button.primary,
+.icon-btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.grey > .icon.fill {
-  fill: white;
+button.primary:hover,
+.icon-btn.primary:hover {
+  background: var(--accent-hover);
 }
 
-.grey > .icon.stroke {
-  stroke: white;
+button.primary .icon.fill,
+.icon-btn.primary .icon.fill {
+  fill: var(--on-accent);
+}
+
+button.primary .icon.stroke,
+.icon-btn.primary .icon.stroke {
+  stroke: var(--on-accent);
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.ghost:hover {
+  background: var(--surface-3);
+}
+
+button.danger:hover,
+.icon-btn.danger:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+button.danger:hover .icon.fill,
+.icon-btn.danger:hover .icon.fill {
+  fill: var(--danger);
+}
+
+button.danger:hover .icon.stroke,
+.icon-btn.danger:hover .icon.stroke {
+  stroke: var(--danger);
+}
+
+/* Selected state for toggle-style buttons (tabs, layout picker, ...) */
+button.selected,
+.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ============================================================
+   Icons
+   ============================================================ */
+.icon {
+  width: 32px;
+  height: 32px;
+}
+
+.icon.sml {
+  width: 22px;
+  height: 22px;
+}
+
+.icon.lg {
+  width: 48px;
+  height: 48px;
 }
 
 .icon.fill {
@@ -291,41 +364,68 @@ button:disabled {
   stroke: var(--text);
 }
 
-.icon {
-  width: 35px;
-  height: 35px;
+/* ============================================================
+   Panels and helpers
+   ============================================================ */
+.grey {
+  color: var(--text);
+  background: var(--surface-1);
 }
 
-.icon.sml {
-  width: 25px;
-  height: 25px;
+.grey > .icon.fill {
+  fill: var(--text);
 }
 
-.icon.lg {
-  width: 50px;
-  height: 50px;
+.grey > .icon.stroke {
+  stroke: var(--text);
 }
 
 .wrapper {
-  border: 2px solid oklch(from var(--base-color) l calc(c * 1.5) h);
-  border-radius: 5px;
-  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+}
+
+.panel {
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+
+.panel.warning {
+  border-color: oklch(0.75 0.15 85);
+  background-color: oklch(0.75 0.15 85 / 0.15);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* Long names: cut off with "…" (full name in the title tooltip) */
+.truncate {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .seperator {
   width: 100%;
-  height: 2px;
-  background-color: oklch(from var(--base-color) calc(l * 0.5) c h);
-  margin: 10px 0px;
+  height: 1px;
+  background-color: var(--border);
+  margin: 10px 0;
 }
 
 .seperator.light {
-  background-color: oklch(from var(--base-color) calc(l * 1.5) c h);
+  background-color: oklch(from var(--border) calc(l + 0.1) c h);
 }
 
 .seperator.vertical {
   min-height: 30px;
-  width: 2px;
+  width: 1px;
   margin: 0 10px;
 }
 
@@ -344,40 +444,4 @@ button:disabled {
   display: grid;
   gap: 10px;
   align-items: center;
-}
-
-.panel {
-  border: 2px solid #0f4191;
-  background-color: #186bf0;
-  border-radius: 5px;
-  padding: 5px;
-}
-
-.panel.warning {
-  border: 2px solid #ecdd00;
-  background-color: #b1a500;
-}
-
-.scroll-container {
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.scroll-text {
-  display: inline-block;
-  white-space: nowrap;
-  transform: translateX(0);
-}
-
-.scroll-container:hover .scroll-text {
-  animation: marquee 8s linear infinite;
-}
-
-@keyframes marquee {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(-100%);
-  }
 }

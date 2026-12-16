@@ -1,225 +1,185 @@
-import { useState } from "react";
-import { useEventBus } from "../../contexts/GlobalEventContext";
+import { useMemo, useState } from "react";
 
-import TagComponent from "./TagComponent";
+import { libraryActions, useLibrary } from "../../store/library";
+import { PRESET_COLORS } from "../../lib/colors";
 import Modal from "../Modal/Modal";
+import TagEditor, { type TagDraft } from "./TagEditor";
 
 import PlusIcon from "../../icons/PlusIcon";
-import SaveIcon from "../../icons/SaveIcon";
 import PencilIcon from "../../icons/PencilIcon";
 import TrashIcon from "../../icons/TrashIcon";
 import MagnifyGlassIcon from "../../icons/MagnifyGlassIcon";
 import TagIcon from "../../icons/TagIcon";
 
-type TagProps = {
-  tags: Tag[];
-  loadTags: () => void;
-};
+import styles from "./_styles/TagManager.module.css";
 
-type TagConfig = {
-  filter: string;
-  addTag: Partial<Tag> | null;
-  editTag: Tag | null;
-  deleteId: number;
-};
+const soundsLabel = (n: number) => `${n} ${n === 1 ? "sound" : "sounds"}`;
 
-export default function TagManager({ tags, loadTags }: TagProps) {
-  const [config, setConfig] = useState<TagConfig>({
-    filter: "",
-    addTag: null,
-    editTag: null,
-    deleteId: -1,
-  });
-  const bus = useEventBus();
+export default function TagManager() {
+  const tags = useLibrary((s) => s.tags);
+  const sounds = useLibrary((s) => s.sounds);
+
+  const [filter, setFilter] = useState("");
+  const [draft, setDraft] = useState<TagDraft | null>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  // How many sounds use each tag.
+  const counts = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const sound of sounds) {
+      for (const id of sound.tagIds ?? []) map.set(id, (map.get(id) ?? 0) + 1);
+    }
+    return map;
+  }, [sounds]);
+
+  const newTag = () => {
+    // Start with a preset color no tag uses yet, so new tags stand apart.
+    const used = new Set(tags.map((t) => t.color.toLowerCase()));
+    const color =
+      PRESET_COLORS.find((p) => !used.has(p.color))?.color ??
+      PRESET_COLORS[0].color;
+    setDraft({ name: "", color });
+  };
+
+  const saveDraft = async ({ id, ...fields }: TagDraft) => {
+    const saved =
+      id === undefined
+        ? await libraryActions.addTag(fields)
+        : await libraryActions.updateTag({ id, ...fields });
+    if (saved) setDraft(null);
+  };
+
+  const deleting = tags.find((t) => t.id === deleteId);
+  const deletingCount = deleting ? (counts.get(deleting.id) ?? 0) : 0;
+
+  const query = filter.trim().toLowerCase();
+  const visibleTags = tags.filter((t) => t.name.toLowerCase().includes(query));
 
   return (
     <>
+      {draft && (
+        <TagEditor
+          draft={draft}
+          onSave={saveDraft}
+          onClose={() => setDraft(null)}
+        />
+      )}
+
       <Modal
-        isOpen={config.deleteId > 0}
-        onClose={() => setConfig((prev) => ({ ...prev, deleteId: -1 }))}
+        isOpen={deleting !== undefined}
+        onClose={() => setDeleteId(null)}
         header={
-          <div className="flex-gap">
+          <>
             <TrashIcon className="icon stroke" />
-            Delete Tag
-          </div>
+            <h2>Delete tag</h2>
+          </>
+        }
+        footer={
+          <>
+            <button className="ghost" onClick={() => setDeleteId(null)}>
+              Cancel
+            </button>
+            <button
+              className={`danger ${styles.deleteBtn}`}
+              onClick={async () => {
+                if (deleting) await libraryActions.deleteTag(deleting.id);
+                setDeleteId(null);
+              }}
+            >
+              Delete
+            </button>
+          </>
         }
       >
-        <div>Are you sure you want to delete this tag?</div>
-        <button
-          onClick={() => {
-            window.electronAPI.deleteTag(config.deleteId);
-            setConfig((prev) => ({ ...prev, deleteId: -1 }));
-            bus.emit("new-notification", {
-              status: "INFO",
-              message: "Tag Deleted!",
-            });
-            loadTags();
-          }}
-        >
-          Confirm
-        </button>
+        {deleting && (
+          <p className={styles.confirm}>
+            Delete <strong>“{deleting.name}”</strong>?{" "}
+            {deletingCount > 0
+              ? `It will be removed from ${soundsLabel(deletingCount)} (${deletingCount === 1 ? "the sound isn't" : "the sounds aren't"} deleted).`
+              : "No sounds use it."}
+          </p>
+        )}
       </Modal>
 
-      <Modal
-        isOpen={config.editTag !== null}
-        onClose={() => setConfig((prev) => ({ ...prev, editTag: null }))}
-        header={
-          <div className="flex-gap">
-            <PencilIcon className="icon fill" />
-            Edit Tag
-          </div>
-        }
-      >
-        <div
-          className="icon-btn"
-          style={{ position: "absolute", top: 10, right: 50 }}
-          onClick={() => {
-            bus.emit("new-notification", {
-              status: "INFO",
-              message: "Tag Updated!",
-            });
-            window.electronAPI.updateTag(config.editTag!);
-            setConfig((prev) => ({ ...prev, editTag: null }));
-            loadTags();
-          }}
-        >
-          <SaveIcon className="icon fill" />
-        </div>
-
-        <div className="grid-gap" style={{ gridTemplateColumns: "1fr 1fr" }}>
-          <label className="flex-gap">
-            Name:
-            <input
-              value={config.editTag?.name}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  editTag: { ...prev.editTag, name: e.target.value } as Tag,
-                }))
-              }
-            />
-          </label>
-
-          <label className="flex-gap">
-            Color:
-            <input
-              type="color"
-              style={{ height: "50px" }}
-              value={config.editTag?.color}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  editTag: { ...prev.editTag, color: e.target.value } as Tag,
-                }))
-              }
-            />
-          </label>
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={config.addTag !== null}
-        onClose={() => setConfig((prev) => ({ ...prev, addTag: null }))}
-        header={
-          <div className="flex-gap">
-            <PlusIcon className="icon fill" />
-            Add Tag
-          </div>
-        }
-      >
-        <div
-          className="icon-btn"
-          style={{ position: "absolute", top: 10, right: 50 }}
-          onClick={() => {
-            bus.emit("new-notification", {
-              status: "INFO",
-              message: "Tag Added!",
-            });
-            window.electronAPI.addTag(config.addTag as Tag);
-            setConfig((prev) => ({ ...prev, addTag: null }));
-            loadTags();
-          }}
-        >
-          <SaveIcon className="icon fill" />
-        </div>
-
-        <div className="grid-gap" style={{ gridTemplateColumns: "1fr 1fr" }}>
-          <label className="flex-gap">
-            Name:
-            <input
-              value={config.addTag?.name}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  addTag: { ...prev.addTag, name: e.target.value } as Tag,
-                }))
-              }
-            />
-          </label>
-
-          <label className="flex-gap">
-            Color:
-            <input
-              type="color"
-              style={{ height: "50px" }}
-              value={config.addTag?.color}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  addTag: { ...prev.addTag, color: e.target.value } as Tag,
-                }))
-              }
-            />
-          </label>
-        </div>
-      </Modal>
-
-      <div className="flex-gap">
-        <div className="flex-gap">
+      <div className={styles.toolbar}>
+        <div className={styles.search}>
+          <MagnifyGlassIcon className={`icon stroke ${styles.searchIcon}`} />
           <input
             type="search"
-            value={config.filter}
-            onChange={(e) =>
-              setConfig((prev) => ({ ...prev, filter: e.target.value }))
-            }
+            placeholder="Search tags…"
+            // Inline so it beats the base input padding; leaves room for the icon.
+            style={{ paddingLeft: 36 }}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
           />
-          <MagnifyGlassIcon className="icon stroke" />
         </div>
         <button
-          onClick={() =>
-            setConfig((prev) => ({
-              ...prev,
-              addTag: { name: "New Tag", color: "#FFFFFF" },
-            }))
-          }
+          className="primary"
+          onClick={newTag}
+          data-tour="add-tag"
+          aria-label="New tag"
         >
-          <PlusIcon className="icon fill" />
+          <PlusIcon className="icon fill sml" />
+          <span className={styles.newLabel}>New tag</span>
         </button>
       </div>
 
-      {tags.length > 0 ? (
-        <div style={{ flex: 1, width: "100%", overflowY: "auto" }}>
-          {tags
-            .filter((t) =>
-              t.name.toLowerCase().includes(config.filter.toLowerCase()),
-            )
-            .map((b, i) => (
-              <TagComponent
-                key={i}
-                tag={b}
-                onEdit={(tag) =>
-                  setConfig((prev) => ({ ...prev, editTag: tag }))
-                }
-                onDelete={(id) =>
-                  setConfig((prev) => ({ ...prev, deleteId: id }))
-                }
-              />
-            ))}
+      {tags.length === 0 ? (
+        <div className={styles.empty}>
+          <TagIcon className="icon stroke lg" />
+          <strong>No tags yet</strong>
+          <span className="muted">
+            Tags group your sounds so you can filter the library by them.
+          </span>
+        </div>
+      ) : visibleTags.length === 0 ? (
+        <div className={styles.empty}>
+          <span className="muted">No tags match “{filter.trim()}”.</span>
         </div>
       ) : (
-        <div className="flex-gap" style={{ margin: "auto" }}>
-          <TagIcon className="icon stroke" />
-          No Tags
+        <div className={styles.grid}>
+          {visibleTags.map((tag) => (
+            <div key={tag.id} className={styles.card}>
+              <button
+                className={styles.main}
+                onClick={() => setDraft(tag)}
+                aria-label={`Edit tag ${tag.name}`}
+              >
+                <span
+                  className={styles.dot}
+                  style={{ background: tag.color }}
+                />
+                <span
+                  className={`truncate ${styles.name}`}
+                  data-tooltip={tag.name}
+                  data-tooltip-overflow
+                >
+                  {tag.name}
+                </span>
+                <span className={styles.count}>
+                  {soundsLabel(counts.get(tag.id) ?? 0)}
+                </span>
+              </button>
+              <div className={styles.actions}>
+                <button
+                  className={`icon-btn ghost ${styles.action}`}
+                  onClick={() => setDraft(tag)}
+                  data-tooltip="Edit"
+                  aria-label={`Edit tag ${tag.name}`}
+                >
+                  <PencilIcon className="icon fill" />
+                </button>
+                <button
+                  className={`icon-btn danger ${styles.action}`}
+                  onClick={() => setDeleteId(tag.id)}
+                  data-tooltip="Delete"
+                  aria-label={`Delete tag ${tag.name}`}
+                >
+                  <TrashIcon className="icon stroke" />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </>

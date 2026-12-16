@@ -1,280 +1,233 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import TrashIcon from "../../icons/TrashIcon";
-import SaveIcon from "../../icons/SaveIcon";
+import { audioEngine } from "../../audio/AudioEngine";
+import { libraryActions, useLibrary } from "../../store/library";
+import HoverDropdown from "../HoverDropdown";
 import BoardTile from "./BoardTile";
-import RadialIcon from "../../icons/RadialIcon";
-import HexIcon from "../../icons/HexIcon";
-import ConstellationIcon from "../../icons/ConstellationIcon";
-import SoundboardIcon from "../../icons/SoundboardIcon";
+import SoundPicker from "./SoundPicker";
+
+import { layoutInfo } from "./layoutInfo";
+
+import OverlayIcon from "../../icons/OverlayIcon";
 import PlusIcon from "../../icons/PlusIcon";
-import LoadIcon from "../../icons/LoadIcon";
 
 import { boardLayoutTypes } from "./_types/board";
 
-import styles from "./_styles/BoardTile.module.css";
+import styles from "./_styles/Board.module.css";
+import tileStyles from "./_styles/BoardTile.module.css";
+
+const NAME_SAVE_DELAY = 500; // ms after the last keystroke
+const FALLBACK_NAME = "Untitled board";
 
 type BoardComponentProps = {
   board: Board;
-  sounds: Sound[];
-  allTags: Tag[];
-  playSound: (sound: Sound) => void;
-  onSetBoard: (id: number) => void;
-  onSave: (board: Board) => void;
-  onDelete: (boardId: number) => void;
-  loadedBoard?: Board;
+  isOnOverlay: boolean;
+  onToggleOverlay: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
 };
 
-type BoardConfig = {
-  draggedIndex: number | null;
-  dropIndex: number | null;
-  board: Board;
-};
-
+// Edits one board. Every change saves right away; the parent remounts this
+// component (via key) when a different board is selected.
 export default function BoardComponent({
   board,
-  loadedBoard,
-  sounds,
-  allTags,
-  playSound,
-  onSetBoard,
-  onSave,
+  isOnOverlay,
+  onToggleOverlay,
+  onDuplicate,
   onDelete,
 }: BoardComponentProps) {
-  const [config, setConfig] = useState<BoardConfig>({
-    draggedIndex: null,
-    dropIndex: null,
-    board: {
-      ...board,
-      sounds: board.sounds ?? [],
-    },
-  });
+  const sounds = useLibrary((s) => s.sounds);
+  const slots = board.sounds ?? [];
 
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [addingSlot, setAddingSlot] = useState(false);
+
+  // The name saves shortly after typing stops, and on blur or unmount.
+  const [name, setName] = useState(board.name);
+  const pendingName = useRef<string | null>(null);
+  const nameTimer = useRef<number | undefined>(undefined);
+
+  const boardId = board.id;
   useEffect(() => {
-    setConfig((prev) => ({
-      ...prev,
-      board: {
-        ...board,
-        sounds: board.sounds ?? [],
-      },
-    }));
-  }, [board]);
+    const pending = pendingName;
+    const timer = nameTimer;
+    return () => flushName(boardId, pending, timer);
+  }, [boardId]);
 
-  function moveItem<T>(array: T[], i: number, j: number) {
-    const copy = [...array];
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-    return copy;
-  }
+  const saveSlots = (next: number[]) =>
+    libraryActions.saveBoard({ id: board.id, sounds: next });
 
-  const displayItems = [...config.board.sounds, null];
+  const swap = (from: number, to: number) => {
+    const next = [...slots];
+    [next[from], next[to]] = [next[to], next[from]];
+    saveSlots(next);
+  };
 
   return (
-    <>
-      <div
-        className="grid-gap"
-        style={{ margin: "10px 0px", gridTemplateColumns: "1fr 1fr" }}
-        data-tour="board-edit-bar"
-      >
-        <input
-          style={{ width: "75%" }}
-          value={config.board.name}
-          onChange={(e) =>
-            setConfig((prev) => ({
-              ...prev,
-              board: { ...prev.board, name: e.target.value },
-            }))
-          }
-        />
-        <div
-          className="flex-gap grey"
-          style={{ justifyContent: "center", padding: 5, borderRadius: 5 }}
-        >
-          {boardLayoutTypes.map((e, i) => (
+    <div className={styles.editor}>
+      <div className={styles.header} data-tour="board-edit-bar">
+        <div className={styles.titleRow}>
+          <input
+            className={styles.nameInput}
+            value={name}
+            aria-label="Board name"
+            placeholder={FALLBACK_NAME}
+            onChange={(e) => {
+              setName(e.target.value);
+              pendingName.current = e.target.value;
+              window.clearTimeout(nameTimer.current);
+              nameTimer.current = window.setTimeout(
+                () => flushName(boardId, pendingName, nameTimer),
+                NAME_SAVE_DELAY,
+              );
+            }}
+            onBlur={() => {
+              if (!name.trim()) setName(FALLBACK_NAME);
+              flushName(boardId, pendingName, nameTimer);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />
+
+          <div className={styles.headerEnd}>
             <button
-              key={i}
-              style={{
-                border: config.board.layout === e ? "2px solid white" : "",
-                background:
-                  config.board.layout === e
-                    ? ""
-                    : "oklch(from var(--base-color) calc(l * 1.2) c h)",
-              }}
-              onClick={() =>
-                setConfig((prev) => ({
-                  ...prev,
-                  board: { ...prev.board, layout: e },
-                }))
-              }
-            >
-              {e === "BOARD" ? (
-                <SoundboardIcon
-                  className="icon stroke"
-                  data-tooltip="Soundboard Layout"
-                />
-              ) : e === "RADIAL" ? (
-                <RadialIcon
-                  className="icon fill"
-                  data-tooltip="Radial Layout"
-                />
-              ) : e === "CONSTELLATION" ? (
-                <ConstellationIcon
-                  className="icon stroke"
-                  data-tooltip="Constellation Layout"
-                />
-              ) : (
-                <HexIcon className="icon fill" data-tooltip="Hexagon Layout" />
-              )}
-            </button>
-          ))}
-          <div className="seperator vertical light" />
-          <button
-            onClick={() =>
-              onSetBoard(
-                loadedBoard && loadedBoard.id === board.id ? -1 : board.id,
-              )
-            }
-          >
-            <LoadIcon
-              className="icon fill stroke"
-              style={{
-                transform:
-                  loadedBoard && loadedBoard.id === board.id
-                    ? "rotate(180deg)"
-                    : "",
-              }}
+              className={isOnOverlay ? "selected" : ""}
+              aria-pressed={isOnOverlay}
               data-tooltip={
-                loadedBoard && loadedBoard.id === board.id
-                  ? "Unload Board from Controller"
-                  : "Load Board to Controller"
+                isOnOverlay
+                  ? "This board is on the overlay. Click to clear the overlay."
+                  : "Show this board on the overlay (one board at a time). Works best with apps in windowed mode."
               }
+              onClick={onToggleOverlay}
+            >
+              <OverlayIcon className="icon fill sml" />
+              {isOnOverlay ? "On overlay" : "Show on overlay"}
+            </button>
+
+            <HoverDropdown
+              label={<span className={styles.more}>⋯</span>}
+              triggerClassName="ghost"
+              triggerTooltip="More"
+              align="right"
+              items={[
+                {
+                  label: "Duplicate board",
+                  button: true,
+                  onClick: onDuplicate,
+                },
+                {
+                  label: <span className={styles.danger}>Delete board…</span>,
+                  button: true,
+                  onClick: onDelete,
+                },
+              ]}
             />
-          </button>
-          <button onClick={() => onSave(config.board)}>
-            <SaveIcon className="icon fill" />
-          </button>
-          <button onClick={() => onDelete(board.id)}>
-            <TrashIcon className="icon stroke" />
-          </button>
+          </div>
+        </div>
+
+        <div className={styles.styleRow}>
+          <span className="muted">Style</span>
+          <div className={styles.layouts} role="radiogroup" aria-label="Style">
+            {boardLayoutTypes.map((layout) => (
+              <button
+                key={layout}
+                role="radio"
+                aria-checked={board.layout === layout}
+                className={board.layout === layout ? "selected" : "ghost"}
+                data-tooltip={layoutInfo[layout].label}
+                aria-label={layoutInfo[layout].label}
+                onClick={() =>
+                  libraryActions.saveBoard({ id: board.id, layout })
+                }
+              >
+                {layoutInfo[layout].icon}
+                <span className={styles.layoutLabel}>
+                  {layoutInfo[layout].label}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="seperator" style={{ margin: 0 }} />
+      <p className={`muted ${styles.hint}`}>
+        Click a tile to play it, drag tiles to swap them. Empty slots become
+        gaps on the overlay.
+      </p>
 
-      <div
-        className="grid-gap"
-        style={{
-          gridTemplateColumns: "repeat(auto-fit, 100px)",
-          width: "calc(100% - 10px)",
-          overflowY: "auto",
-          padding: 5,
-        }}
-      >
-        {displayItems.map((soundId, i) => {
-          const isAddTile = soundId === null;
+      <div className={styles.tiles}>
+        {slots.map((soundId, i) => (
+          <BoardTile
+            key={i}
+            sound={sounds.find((s) => s.id === soundId) ?? null}
+            playSound={audioEngine.play}
+            setSound={(id) => {
+              const next = [...slots];
+              next[i] = id;
+              saveSlots(next);
+            }}
+            removeSlot={() => saveSlots(slots.filter((_, idx) => idx !== i))}
+            drag={{
+              dragged: draggedIndex === i,
+              dropOver: dropIndex === i,
+              onDragStart: () => setDraggedIndex(i),
+              onDragOver: (e) => {
+                e.preventDefault();
+                if (dropIndex !== i) setDropIndex(i);
+              },
+              onDragEnd: () => {
+                setDraggedIndex(null);
+                setDropIndex(null);
+              },
+              onDrop: () => {
+                if (draggedIndex !== null && draggedIndex !== i) {
+                  swap(draggedIndex, i);
+                }
+                setDraggedIndex(null);
+                setDropIndex(null);
+              },
+            }}
+          />
+        ))}
 
-          const dataIndex = i < config.board.sounds.length ? i : null;
-          if (isAddTile) {
-            return (
-              <div
-                className={styles.tile}
-                data-tour="board-add-sound"
-                style={{ border: "1px dashed rgba(255, 255, 255, 0.5)" }}
-                key="add"
-                onClick={() => {
-                  setConfig((prev) => ({
-                    ...prev,
-                    board: {
-                      ...prev.board,
-                      sounds: [...prev.board.sounds, 0],
-                    },
-                  }));
-                }}
-              >
-                <PlusIcon className="icon fill" style={{ opacity: 0.5 }} />
-              </div>
-            );
-          }
-
-          const sound =
-            dataIndex !== null
-              ? sounds.find((s) => s.id === config.board.sounds[dataIndex])!
-              : null;
-
-          return (
-            <BoardTile
-              key={i}
-              drag={{
-                dragged: config.draggedIndex === i,
-                dropOver: config.dropIndex === i,
-                onDragStart: () =>
-                  setConfig((prev) => ({ ...prev, draggedIndex: i })),
-                onDragOver: (e) => {
-                  e.preventDefault();
-                  setConfig((prev) => ({ ...prev, dropIndex: i }));
-                },
-                onDragEnd: () =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    draggedIndex: null,
-                    dropIndex: null,
-                  })),
-                onDrop: () => {
-                  const from = config.draggedIndex;
-                  const to = i;
-
-                  if (from === null || from === to) return;
-
-                  // IMPORTANT: ignore drop onto "add tile"
-                  if (to === config.board.sounds.length) return;
-
-                  setConfig((prev) => ({
-                    ...prev,
-                    board: {
-                      ...prev.board,
-                      sounds: moveItem(prev.board.sounds, from, to),
-                    },
-                  }));
-
-                  setConfig((prev) => ({
-                    ...prev,
-                    draggedIndex: null,
-                    dropIndex: null,
-                  }));
-                },
-              }}
-              allTags={allTags}
-              sounds={sounds}
-              sound={sound}
-              playSound={(sound) => playSound(sound)}
-              setSound={(id) => {
-                setConfig((prev) => {
-                  const sounds = [...prev.board.sounds];
-
-                  if (id === -1) {
-                    return {
-                      ...prev,
-                      board: {
-                        ...prev.board,
-                        sounds: sounds.filter((_, idx) => idx !== dataIndex),
-                      },
-                    };
-                  }
-
-                  sounds[dataIndex!] = id;
-
-                  return {
-                    ...prev,
-                    board: {
-                      ...prev.board,
-                      sounds,
-                    },
-                  };
-                });
-              }}
-            />
-          );
-        })}
+        <div
+          role="button"
+          tabIndex={0}
+          className={`${tileStyles.tile} ${tileStyles.add}`}
+          data-tooltip="Add a tile"
+          data-tour="board-add-sound"
+          onClick={() => setAddingSlot(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setAddingSlot(true);
+            }
+          }}
+        >
+          <PlusIcon className={`icon fill ${tileStyles.plus}`} />
+        </div>
       </div>
-    </>
+
+      <SoundPicker
+        isOpen={addingSlot}
+        title="Add a tile"
+        onClose={() => setAddingSlot(false)}
+        onPick={(id) => saveSlots([...slots, id])}
+      />
+    </div>
   );
+}
+
+function flushName(
+  boardId: number,
+  pending: React.RefObject<string | null>,
+  timer: React.RefObject<number | undefined>,
+) {
+  window.clearTimeout(timer.current);
+  if (pending.current === null) return;
+  const name = pending.current.trim() || FALLBACK_NAME;
+  pending.current = null;
+  libraryActions.saveBoard({ id: boardId, name });
 }

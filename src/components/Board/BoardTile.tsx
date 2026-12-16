@@ -1,19 +1,18 @@
 import { useState } from "react";
+import { Icon } from "@iconify/react";
 
-import Modal from "../Modal/Modal";
-import Marquee from "../Marquee/Marquee";
-import SoundLibrary from "../Sound/Library/SoundLibrary";
+import SoundPicker from "./SoundPicker";
+import { useNowPlaying, useProgressTiming } from "../../store/playback";
 
 import MusicNoteIcon from "../../icons/MusicNoteIcon";
+import PencilIcon from "../../icons/PencilIcon";
 import PlusIcon from "../../icons/PlusIcon";
 import TrashIcon from "../../icons/TrashIcon";
-import { Icon } from "@iconify/react";
 
 import styles from "./_styles/BoardTile.module.css";
 
 type TileProps = {
-  sounds: Sound[];
-  allTags: Tag[];
+  /** The slot's sound; null for an empty slot. */
   sound: Sound | null;
   drag: {
     dragged: boolean;
@@ -24,121 +23,119 @@ type TileProps = {
     onDrop: () => void;
   };
   playSound: (sound: Sound) => void;
+  /** Puts a sound in this slot (0 empties it). */
   setSound: (soundId: number) => void;
+  /** Removes the slot itself. */
+  removeSlot: () => void;
 };
 
+// One slot of a board. A filled slot plays its sound when clicked; an empty
+// slot opens the sound picker. Dragging one slot onto another swaps them.
 export default function BoardTile({
-  sounds,
-  allTags,
   sound,
   drag,
   playSound,
   setSound,
+  removeSlot,
 }: TileProps) {
-  const [edit, setEdit] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const nowPlaying = useNowPlaying(sound?.id ?? -1);
+  const progressStyle = useProgressTiming(nowPlaying);
+
+  const activate = () => (sound ? playSound(sound) : setPicking(true));
 
   return (
     <>
-      <Modal
-        isOpen={edit}
-        onClose={() => setEdit(false)}
-        header={
-          <div className="flex-gap">
-            <PlusIcon className="icon fill" />
-            Add Sound
-          </div>
-        }
-      >
-        <SoundLibrary
-          sounds={sounds}
-          allTags={allTags}
-          full={false}
-          onClick={(s) => {
-            setSound(s.id);
-            setEdit(false);
-          }}
-        />
-      </Modal>
+      <SoundPicker
+        isOpen={picking}
+        title={sound ? "Change sound" : "Add sound"}
+        onClose={() => setPicking(false)}
+        onPick={setSound}
+      />
 
       <div
+        role="button"
+        tabIndex={0}
         draggable
-        className={`${styles.tile} ${sound ? "grey" : ""}`}
-        style={{
-          opacity: drag.dragged ? 0.5 : 1,
-          background: drag.dropOver
-            ? "oklch(from var(--base-color) calc(l * 1.1) c h)"
-            : "",
-        }}
-        onClick={() => {
-          if (sound) {
-            playSound(sound);
-          } else {
-            setEdit(true);
+        className={[
+          styles.tile,
+          sound ? styles.filled : styles.empty,
+          nowPlaying ? styles.playing : "",
+          drag.dragged ? styles.dragged : "",
+          drag.dropOver && !drag.dragged ? styles.dropOver : "",
+        ].join(" ")}
+        data-tooltip={sound ? undefined : "Empty slot: click to add a sound"}
+        onClick={activate}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            activate();
           }
         }}
         onDragStart={drag.onDragStart}
-        onDragOver={(e) => drag.onDragOver(e)}
+        onDragOver={drag.onDragOver}
         onDragEnd={drag.onDragEnd}
         onDrop={drag.onDrop}
       >
-        <div
-          className={styles["tile-editor"]}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div
-            className="icon-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSound(sound ? 0 : -1);
-            }}
+        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+          {sound && (
+            <button
+              className="ghost"
+              data-tooltip="Change sound"
+              aria-label="Change sound"
+              onClick={() => setPicking(true)}
+            >
+              <PencilIcon className="icon fill sml" />
+            </button>
+          )}
+          <button
+            className="ghost danger"
+            data-tooltip={sound ? "Clear tile (keeps the gap)" : "Remove slot"}
+            aria-label={sound ? "Clear tile" : "Remove slot"}
+            onClick={() => (sound ? setSound(0) : removeSlot())}
           >
             <TrashIcon className="icon stroke sml" />
-          </div>
+          </button>
         </div>
+
         {sound ? (
           <>
-            {sound ? (
-              <div
-                className="flex-gap"
-                style={{
-                  alignItems: "stretch",
-                  flexDirection: "column",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignSelf: "center",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    background: "rgba(255, 255, 255, 0.2)",
-                    borderRadius: "100%",
-                    aspectRatio: 1,
-                    padding: 5,
-                  }}
-                >
-                  {sound.icon ? (
-                    <Icon
-                      icon={sound.icon}
-                      className="icon fill"
-                      style={{ color: sound.color }}
-                    />
-                  ) : (
-                    <MusicNoteIcon
-                      className="icon fill"
-                      style={{ fill: sound.color }}
-                    />
-                  )}
-                </div>
-                <Marquee text={sound.name} />
-              </div>
-            ) : (
-              <PlusIcon className="icon fill" style={{ opacity: 0.5 }} />
-            )}
+            <div className={styles.icon}>
+              {sound.icon ? (
+                <Icon
+                  icon={sound.icon}
+                  className="icon fill"
+                  style={{ color: sound.color }}
+                />
+              ) : (
+                <MusicNoteIcon
+                  className="icon fill"
+                  style={{ fill: sound.color }}
+                />
+              )}
+            </div>
+            <span
+              className={`truncate ${styles.name}`}
+              data-tooltip={sound.name}
+              data-tooltip-overflow
+            >
+              {sound.name}
+            </span>
           </>
         ) : (
-          <PlusIcon className="icon fill" style={{ opacity: 0.5 }} />
+          <>
+            <PlusIcon className={`icon fill sml ${styles.slotPlus}`} />
+            <span className={styles.emptyLabel}>Empty</span>
+          </>
+        )}
+
+        {nowPlaying && (
+          <div
+            key={nowPlaying.key}
+            className={`${styles.progress} ${nowPlaying.duration === null ? styles.unknown : ""}`}
+            style={progressStyle}
+          />
         )}
       </div>
     </>

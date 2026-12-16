@@ -1,41 +1,10 @@
-import { useEffect, useState } from "react";
-import { useEventBus } from "../../contexts/GlobalEventContext";
-
-import { type NotificationProps } from "./_types/notification";
+import { useNotifications } from "../../store/notifications";
 import DropdownNotification from "./DropdownNotification";
 
 import styles from "./_styles/Notification.module.css";
 
 export default function NotificationManager() {
-  const bus = useEventBus();
-
-  const [notifications, setNotifications] = useState<NotificationProps[]>([]);
-
-  useEffect(() => {
-    const unsubscribeNew = bus.subscribe("new-notification", (notification) => {
-      const n = notification as NotificationProps;
-
-      const id = Date.now() + Math.random();
-
-      setNotifications((prev) => [
-        {
-          ...n,
-          id,
-          persistent: n.status === "ERROR",
-        },
-        ...prev,
-      ]);
-    });
-
-    const unsubscribeRemove = bus.subscribe("remove-notification", (id) => {
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    });
-
-    return () => {
-      unsubscribeNew();
-      unsubscribeRemove();
-    };
-  }, [bus]);
+  const notifications = useNotifications((s) => s.notifications);
 
   return (
     <div

@@ -1,0 +1,45 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 10px 14px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stop {
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Narrow window: the stop button keeps just its red square; the hotkey is
+   in its tooltip. */
+@media (max-width: 720px) {
+  .stopLabel {
+    display: none;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+}

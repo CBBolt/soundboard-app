@@ -1,215 +1,166 @@
-import { useEffect, useState } from "react";
-import { useEventBus } from "../../contexts/GlobalEventContext";
+import { useState } from "react";
 
+import {
+  libraryActions,
+  useLibrary,
+  useOverlayBoard,
+} from "../../store/library";
 import BoardComponent from "./BoardComponent";
 import Modal from "../Modal/Modal";
-import Carousel from "../Carousel/Carousel";
 
 import PlusIcon from "../../icons/PlusIcon";
 import TrashIcon from "../../icons/TrashIcon";
-import LoadIcon from "../../icons/LoadIcon";
-import Marquee from "../Marquee/Marquee";
 import SoundboardIcon from "../../icons/SoundboardIcon";
+import { layoutInfo } from "./layoutInfo";
 
-type BoardProps = {
-  boards: Board[];
-  sounds: Sound[];
-  allTags: Tag[];
-  playSound: (sound: Sound) => void;
-  loadBoards: () => void;
-  loadedBoard?: Board;
-  onSetLoadedBoard: (id: number) => void;
-};
+import styles from "./_styles/Board.module.css";
 
-type BoardConfig = {
-  curBoardId: number;
-  deleteId: number;
-};
+// The Boards tab: a list of boards on the left, the selected one's editor on
+// the right. In a narrow panel the list becomes a dropdown above the editor.
+export default function BoardManager() {
+  const boards = useLibrary((s) => s.boards);
+  const overlayBoard = useOverlayBoard();
 
-export default function BoardManager({
-  boards,
-  sounds,
-  allTags,
-  playSound,
-  loadBoards,
-  loadedBoard,
-  onSetLoadedBoard,
-}: BoardProps) {
-  const bus = useEventBus();
-  const [config, setConfig] = useState<BoardConfig>({
-    curBoardId: -1,
-    deleteId: 0,
-  });
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
 
-  const curBoard = boards.find((b) => b.id === config.curBoardId);
+  // The selected board if it still exists, else the overlay's, else the first.
+  const curBoard =
+    boards.find((b) => b.id === selectedId) ?? overlayBoard ?? boards[0];
 
-  useEffect(() => {
-    if (!boards.length) return;
-
-    setConfig((prev) => {
-      if (boards.some((b) => b.id === prev.curBoardId)) {
-        return prev;
-      }
-
-      if (loadedBoard && boards.some((b) => b.id === loadedBoard.id)) {
-        return {
-          ...prev,
-          curBoardId: loadedBoard.id,
-        };
-      }
-
-      return {
-        ...prev,
-        curBoardId: boards[0].id,
-      };
+  const addBoard = async (fields: Partial<Board> = {}) => {
+    const board = await libraryActions.addBoard({
+      name: "New Board",
+      layout: "BOARD",
+      ...fields,
     });
-  }, [boards, loadedBoard]);
+    if (board) setSelectedId(board.id);
+  };
 
   return (
     <div
-      className="flex-gap"
-      style={{ flexDirection: "column", flex: "1", height: "100%" }}
+      className={styles.manager}
       data-tour="boards-section"
       tour-cond={boards.length}
     >
       <Modal
-        isOpen={config.deleteId > 0}
-        onClose={() => setConfig((prev) => ({ ...prev, deleteId: -1 }))}
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
         header={
           <div className="flex-gap">
             <TrashIcon className="icon stroke" />
-            Delete Board
+            Delete board
           </div>
         }
       >
-        <div>Are you sure you want to delete this board?</div>
+        <div>
+          Delete “{boards.find((b) => b.id === deleteId)?.name}”? This can't be
+          undone.
+        </div>
         <button
-          onClick={() => {
-            window.electronAPI.deleteBoard(config.deleteId);
-            setConfig((prev) => ({
-              ...prev,
-              curBoardId: boards.length > 0 ? boards[0].id : -1,
-              deleteId: -1,
-            }));
-
-            bus.emit("new-notification", {
-              status: "INFO",
-              message: "Board Deleted!",
-            });
-
-            loadBoards();
+          className="danger"
+          onClick={async () => {
+            await libraryActions.deleteBoard(deleteId!);
+            setDeleteId(null);
           }}
         >
-          Confirm
+          Delete
         </button>
       </Modal>
-      <div className="grid-gap" style={{ width: "100%" }}>
-        <div className="flex-gap" style={{ justifyContent: "center" }}>
-          {loadedBoard && (
-            <div
-              className="flex-gap"
-              style={{
-                border: "2px solid white",
-                padding: 5,
-                borderRadius: 5,
-                width: "25%",
-              }}
-            >
-              <LoadIcon className="icon fill stroke" />
-              <Marquee text={loadedBoard.name} />
-            </div>
-          )}
-          <div
-            className="panel"
-            style={{ fontSize: "smaller", marginTop: "-10px" }}
+
+      {boards.length > 0 && (
+        <div className={styles.compactPicker}>
+          <select
+            aria-label="Board"
+            value={curBoard?.id}
+            onChange={(e) => setSelectedId(Number(e.target.value))}
           >
-            Note: Make sure board is saved before loading to controller <br />
-            Note: Controller overlay works best with apps in windowed mode
-          </div>
-        </div>
-        <div className="flex-gap">
-          <Carousel
-            items={boards}
-            curItemId={config.curBoardId}
-            onSelect={(id) =>
-              setConfig((prev) => ({ ...prev, curBoardId: id }))
-            }
-          />
+            {boards.map((board) => (
+              <option key={board.id} value={board.id}>
+                {board.name}
+                {board.id === overlayBoard?.id ? " (on overlay)" : ""}
+              </option>
+            ))}
+          </select>
           <button
-            data-tour="add-board"
-            onClick={async () => {
-              const newBoard: Partial<Board> = {
-                name: "New Board",
-                layout: "BOARD",
-              };
-
-              bus.emit("new-notification", {
-                status: "INFO",
-                message: "Board Added!",
-              });
-
-              const addBoard = await window.electronAPI.addBoard(newBoard);
-
-              setConfig((prev) => ({ ...prev, curBoardId: addBoard.id }));
-
-              await loadBoards();
-            }}
+            className="primary"
+            onClick={() => addBoard()}
+            data-tooltip="New board"
+            aria-label="New board"
           >
-            <PlusIcon className="icon fill" />
+            <PlusIcon className="icon fill sml" />
           </button>
         </div>
-      </div>
+      )}
 
-      {boards.length > 0 ? (
-        <>
-          {curBoard ? (
-            <BoardComponent
-              board={curBoard}
-              loadedBoard={loadedBoard}
-              sounds={sounds}
-              allTags={allTags}
-              playSound={playSound}
-              onSetBoard={(id) => {
-                window.electronAPI.sendData({
-                  message: "board_data",
-                  data: id > 0 ? curBoard : null,
-                });
+      <nav className={styles.list} aria-label="Boards">
+        <div className={styles.listItems}>
+          {boards.map((board) => (
+            <button
+              key={board.id}
+              className={`${styles.listItem} ${board.id === curBoard?.id ? "selected" : "ghost"}`}
+              aria-current={board.id === curBoard?.id}
+              onClick={() => setSelectedId(board.id)}
+            >
+              {layoutInfo[board.layout].icon}
+              <span
+                className="truncate"
+                data-tooltip={board.name}
+                data-tooltip-overflow
+              >
+                {board.name}
+              </span>
+              {board.id === overlayBoard?.id && (
+                <span
+                  className={styles.badge}
+                  data-tooltip="Shown on the overlay"
+                >
+                  On
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <button
+          className={`primary ${styles.newBoard}`}
+          data-tour="add-board"
+          onClick={() => addBoard()}
+        >
+          <PlusIcon className="icon fill sml" />
+          New board
+        </button>
+      </nav>
 
-                bus.emit("new-notification", {
-                  status: "INFO",
-                  message: id > 0 ? "Board Loaded!" : "Board Unloaded!",
-                });
-
-                onSetLoadedBoard(id);
-              }}
-              onSave={(board) => {
-                if (loadedBoard && loadedBoard.id === curBoard.id) {
-                  window.electronAPI.sendData({
-                    message: "board_data",
-                    data: board,
-                  });
-                }
-
-                bus.emit("new-notification", {
-                  status: "INFO",
-                  message: "Board Updated!",
-                });
-
-                window.electronAPI.updateBoard(board);
-                loadBoards();
-              }}
-              onDelete={(id) => {
-                setConfig((prev) => ({ ...prev, deleteId: id }));
-              }}
-            />
-          ) : (
-            <span>No Board Selected</span>
-          )}
-        </>
+      {curBoard ? (
+        <BoardComponent
+          key={curBoard.id}
+          board={curBoard}
+          isOnOverlay={curBoard.id === overlayBoard?.id}
+          onToggleOverlay={() =>
+            libraryActions.setOverlayBoard(
+              curBoard.id === overlayBoard?.id ? null : curBoard.id,
+            )
+          }
+          onDuplicate={() =>
+            addBoard({
+              name: `${curBoard.name} copy`,
+              layout: curBoard.layout,
+              sounds: [...curBoard.sounds],
+            })
+          }
+          onDelete={() => setDeleteId(curBoard.id)}
+        />
       ) : (
-        <div className="flex-gap" style={{ margin: "auto" }}>
-          <SoundboardIcon className="icon stroke" />
-          No Boards
+        <div className={styles.noBoards}>
+          <SoundboardIcon className="icon stroke lg" />
+          <div>No boards yet</div>
+          <div className="muted">
+            A board is a set of sounds you can show on the overlay.
+          </div>
+          <button className="primary" onClick={() => addBoard()}>
+            <PlusIcon className="icon fill sml" />
+            Create a board
+          </button>
         </div>
       )}
     </div>

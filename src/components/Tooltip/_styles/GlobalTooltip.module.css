@@ -5,7 +5,8 @@
 
   padding: 0.4rem 0.7rem;
 
-  background: rgba(20, 20, 20, 0.95);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
   color: white;
 
   border-radius: 6px;
@@ -17,5 +18,5 @@
 
   white-space: nowrap;
 
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow);
 }

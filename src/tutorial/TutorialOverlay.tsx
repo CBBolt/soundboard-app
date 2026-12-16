@@ -1,16 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
-import { useTutorial } from "./TutorialContext";
+import { useTutorial } from "./tutorialStore";
 
 import styles from "./_styles/Tutorial.module.css";
 
 export default function TutorialOverlay() {
-  const { state, next, stop } = useTutorial();
+  const state = useTutorial();
+  const { next, stop } = state;
 
   const flow = state.flows?.[state.currentFlowId];
   const step = flow?.steps?.[state.stepIndex];
 
-  const [targetEl, setTargetEl] = useState<HTMLElement | null>(null);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  // Identifies the current step; a found target only counts for its own step,
+  // so nothing needs resetting when the step changes.
+  const stepKey =
+    state.active && step?.target
+      ? `${state.currentFlowId}:${state.stepIndex}`
+      : null;
+
+  const [found, setFound] = useState<{ key: string; el: HTMLElement } | null>(
+    null,
+  );
+  const targetEl = found && found.key === stepKey ? found.el : null;
+
+  const [measured, setMeasured] = useState<{
+    el: HTMLElement;
+    rect: DOMRect;
+  } | null>(null);
+  const rect = measured && measured.el === targetEl ? measured.rect : null;
 
   const hasTarget = !!targetEl && !!rect;
 
@@ -61,47 +77,34 @@ export default function TutorialOverlay() {
   }, [rect, step?.placement]);
 
   // ----------------------------------------
-  // Reset on step change
-  // ----------------------------------------
-  useEffect(() => {
-    setTargetEl(null);
-    setRect(null);
-  }, [state.currentFlowId, state.stepIndex]);
-
-  // ----------------------------------------
   // Find target element
   // ----------------------------------------
   useEffect(() => {
-    if (!state.active || !step?.target) {
-      setTargetEl(null);
-      return;
-    }
+    const selector = step?.target;
+    if (!stepKey || !selector) return;
 
     let raf: number;
     let attempts = 0;
     const maxAttempts = 120;
 
     const find = () => {
-      const el = document.querySelector(step.target) as HTMLElement | null;
+      const el = document.querySelector(selector) as HTMLElement | null;
 
       if (el) {
-        setTargetEl(el);
+        setFound({ key: stepKey, el });
         return;
       }
 
       attempts++;
 
-      if (attempts < maxAttempts) {
-        raf = requestAnimationFrame(find);
-      } else {
-        setTargetEl(null);
-      }
+      // Gives up after ~2s; the step then shows without a highlight.
+      if (attempts < maxAttempts) raf = requestAnimationFrame(find);
     };
 
-    find();
+    raf = requestAnimationFrame(find);
 
     return () => cancelAnimationFrame(raf);
-  }, [state.active, step]);
+  }, [stepKey, step?.target]);
 
   // ----------------------------------------
   // Track position
@@ -111,12 +114,11 @@ export default function TutorialOverlay() {
 
     const update = () => {
       if (!document.body.contains(targetEl)) {
-        setTargetEl(null);
-        setRect(null);
+        setFound(null);
         return;
       }
 
-      setRect(targetEl.getBoundingClientRect());
+      setMeasured({ el: targetEl, rect: targetEl.getBoundingClientRect() });
     };
 
     update();

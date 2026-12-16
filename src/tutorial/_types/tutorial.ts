@@ -10,14 +10,7 @@ export type TutorialStep = {
 };
 
 export type TutorialCondition =
-  | {
-      type: "sidebar-closed";
-    }
-  | {
-      type: "vm-toggled";
-    }
-  | { type: "sidebar-item"; item: string }
-  | { type: "boards-created" };
+  { type: "sidebar-item"; item: string } | { type: "boards-created" };
 
 export type TutorialFlow = {
   id: string;

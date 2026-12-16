@@ -10,7 +10,7 @@
   position: absolute;
   border-radius: 10px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65);
-  outline: 2px solid oklch(from var(--base-color) calc(l * 0.3) c h);
+  outline: 2px solid var(--accent);
   pointer-events: none;
 }
 
@@ -27,7 +27,8 @@
   min-width: 300px;
   max-width: min(450px, 90vw);
 
-  background: #111;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
 
   padding: 12px;
   border-radius: 8px;

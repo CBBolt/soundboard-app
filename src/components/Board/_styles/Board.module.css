@@ -1,0 +1,205 @@
+/* ---------- Boards tab: list + editor ---------- */
+
+.manager {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+
+.listItems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.listItem {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.listItem > :global(.truncate) {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.75em;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.newBoard {
+  width: 100%;
+}
+
+/* Dropdown + new-board button, shown instead of the list when narrow. */
+.compactPicker {
+  display: none;
+  gap: 8px;
+}
+
+.compactPicker select {
+  flex: 1;
+  min-width: 0;
+}
+
+@container tab (max-width: 560px) {
+  .manager {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .list {
+    display: none;
+  }
+
+  .compactPicker {
+    display: flex;
+  }
+
+  /* Layout buttons show just their icons (names are in the tooltips). */
+  .layoutLabel {
+    display: none;
+  }
+}
+
+.noBoards {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* ---------- Editor ---------- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.titleRow,
+.styleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.styleRow > :global(.muted) {
+  font-size: 0.9em;
+}
+
+/* The board name reads as a title until hovered or focused */
+.nameInput:not([type="range"]):not([type="color"]) {
+  flex: 1 1 180px;
+  min-width: 140px;
+  width: auto;
+  font-size: 1.25em;
+  font-weight: 600;
+  background: transparent;
+  border-color: transparent;
+}
+
+.nameInput:not([type="range"]):not([type="color"]):hover {
+  border-color: var(--border);
+}
+
+.layouts {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.layouts button {
+  padding: 5px 10px;
+  font-size: 0.9em;
+}
+
+.headerEnd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.more {
+  font-size: 1.3em;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.hint {
+  margin: 0;
+  text-align: left;
+  font-size: 0.85em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  padding: 4px 4px 12px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+/* ---------- Sound picker ---------- */
+
+.emptySlot {
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+}
+
+.slotSwatch {
+  width: 18px;
+  height: 18px;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: 4px;
+}

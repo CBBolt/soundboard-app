@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { WaveformEditor } from "../../lib/waveformEditor";
+import {
+  WaveformEditor,
+  type WaveformSettings,
+} from "../../lib/waveformEditor";
+import { useNowPlaying } from "../../store/playback";
 
 import VolumeSlider from "../VolumeSlider";
-import Modal from "../Modal/Modal";
 import LoadingSpinner from "../LoadingSpinner";
 
 import TriangeIcon from "../../icons/TriangleIcon";
 import SquareIcon from "../../icons/SquareIcon";
-import QuestionIcon from "../../icons/QuestionIcon";
 
 import styles from "../../styles/SoundClipEditor.module.css";
 
 type Props = {
-  show: boolean;
   blob: Blob;
   sound: Sound;
   playSound: (sound: Sound) => void;
@@ -20,8 +21,27 @@ type Props = {
   onChange: (data: Partial<Sound>) => void;
 };
 
+/**
+ * Sizes the canvas backing store to its CSS size times the screen's pixel ratio.
+ * WaveformEditor works in backing-store pixels, so no context transform is needed.
+ */
+function fitCanvasToDisplay(canvas: HTMLCanvasElement) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+}
+
+/** 83.456 → "1:23.46" */
+function formatTime(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds - m * 60;
+  return `${m}:${s.toFixed(2).padStart(5, "0")}`;
+}
+
+// Trim, fades and volume for a sound, on its waveform.
 export default function SoundClipEditor({
-  show,
   blob,
   sound,
   playSound,
@@ -29,20 +49,11 @@ export default function SoundClipEditor({
   onChange,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  const audioBufferRef = useRef<AudioBuffer | null>(null);
-
-  const audioCtxRef = useRef<AudioContext | null>(null);
-
   const waveformRef = useRef<WaveformEditor | null>(null);
 
-  // -----------------------------------
-  // Unified editor state
-  // -----------------------------------
+  const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
 
-  const [helper, setHelper] = useState(false);
-
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState<WaveformSettings>({
     startTime: sound.startTime ?? 0,
     endTime: sound.endTime ?? 0,
     gain: sound.gain ?? 0.5,
@@ -50,288 +61,166 @@ export default function SoundClipEditor({
     fadeOut: sound.fadeOut ?? 0,
   });
 
-  const getDuration = () => audioBufferRef.current?.duration ?? 0;
+  // Latest values for the long-lived waveform editor callbacks.
+  const settingsRef = useRef(settings);
+  const onChangeRef = useRef(onChange);
 
-  // shorthand
-  const { startTime, endTime, gain } = settings;
+  const { startTime, endTime, gain, fadeIn, fadeOut } = settings;
+  const nowPlaying = useNowPlaying(sound.id);
 
-  useEffect(() => {
-    if (!canvasRef.current || !audioBufferRef.current) return;
-
-    const drawer = new WaveformEditor({
-      canvas: canvasRef.current,
-      audioBuffer: audioBufferRef.current!,
-      settings,
-      onChange: (data) => {
-        setSettings({ ...data });
-      },
-    });
-
-    drawer.draw();
-
-    waveformRef.current = drawer;
-
-    return () => {
-      drawer.destroy();
-      waveformRef.current = null;
-    };
-  }, [audioBufferRef.current]);
+  /** Every settings change goes through here so the parent stays in sync. */
+  const updateSettings = (next: WaveformSettings) => {
+    setSettings(next);
+    onChangeRef.current(next);
+  };
 
   useEffect(() => {
-    onChange({ ...settings });
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  // Push settings into the canvas editor (slider changes, initial end time).
+  useEffect(() => {
+    settingsRef.current = settings;
+    waveformRef.current?.setSettings(settings);
   }, [settings]);
 
-  // -----------------------------------
-  // Decode ONCE
-  // -----------------------------------
-
+  // Move the playhead while this sound plays.
   useEffect(() => {
-    let mounted = true;
+    const from = settingsRef.current.startTime;
+    waveformRef.current?.setPlayhead(
+      nowPlaying
+        ? {
+            startedAt: nowPlaying.startedAt,
+            from,
+            to:
+              from +
+              (nowPlaying.duration ?? settingsRef.current.endTime - from),
+          }
+        : null,
+    );
+  }, [nowPlaying, audioBuffer]);
 
-    const load = async () => {
-      // reuse single context
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioContext();
-      }
+  // Decode the audio once per blob.
+  useEffect(() => {
+    let cancelled = false;
+    const ctx = new AudioContext();
 
-      const ctx = audioCtxRef.current;
+    void (async () => {
+      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+      if (cancelled) return;
 
-      const arrayBuffer = await blob.arrayBuffer();
-
-      const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-
-      if (!mounted) return;
-
-      audioBufferRef.current = decoded;
-
-      // initialize end time once
-      setSettings((prev) => ({
-        ...prev,
-        endTime: prev.endTime || decoded.duration,
-      }));
-    };
-
-    load();
+      const initial = {
+        ...settingsRef.current,
+        endTime: settingsRef.current.endTime || decoded.duration,
+      };
+      setSettings(initial);
+      onChangeRef.current(initial);
+      setAudioBuffer(decoded);
+    })().finally(() => void ctx.close());
 
     return () => {
-      mounted = false;
+      cancelled = true;
     };
   }, [blob]);
 
+  // Create the canvas editor once the decoded audio (and so the canvas) exists.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !audioBuffer) return;
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
+    fitCanvasToDisplay(canvas);
 
-      const dpr = window.devicePixelRatio || 1;
+    const editor = new WaveformEditor({
+      canvas,
+      audioBuffer,
+      settings: { ...settingsRef.current },
+      onChange: (data) => {
+        const next = { ...data };
+        settingsRef.current = next;
+        setSettings(next);
+        onChangeRef.current(next);
+      },
+    });
+    waveformRef.current = editor;
+    editor.draw();
 
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
-
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      waveformRef.current?.draw();
-    };
-
-    resize();
-
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(() => {
+      fitCanvasToDisplay(canvas);
+      editor.draw();
+    });
     observer.observe(canvas);
 
-    return () => observer.disconnect();
-  }, []);
-
-  // -----------------------------------
-  // Redraw waveform
-  // -----------------------------------
-
-  useEffect(() => {
-    const buffer = audioBufferRef.current;
-    if (!buffer) return;
-
-    requestAnimationFrame(() => {
-      waveformRef.current?.setSettings(settings);
-      waveformRef.current?.draw();
-    });
-  }, [settings]);
-
-  // -----------------------------------
-  // UI
-  // -----------------------------------
+    return () => {
+      observer.disconnect();
+      editor.destroy();
+      waveformRef.current = null;
+    };
+  }, [audioBuffer]);
 
   return (
-    <div className={`wrapper ${styles.editor} ${show ? styles.show : ""}`}>
-      <Modal
-        isOpen={helper}
-        onClose={() => setHelper(false)}
-        header={
-          <>
-            <QuestionIcon className="icon fill" />
-            <h2>Sound Editor</h2>
-          </>
-        }
-      >
-        <div
-          style={{
-            background: "#222",
-            color: "white",
-            padding: "10px",
-            borderRadius: "5px",
-          }}
-        >
-          <div className="flex-gap">
-            <div
-              style={{
-                backgroundColor: "#00ff99",
-                height: "20px",
-                width: "20px",
-                borderRadius: "100%",
-              }}
-            />
-            Start Time
-          </div>
-          <div className="flex-gap">
-            <div
-              style={{
-                backgroundColor: "#ff3366",
-                height: "20px",
-                width: "20px",
-                borderRadius: "100%",
-              }}
-            />
-            End Time
-          </div>
-          <div className="flex-gap">
-            <div
-              style={{
-                backgroundColor: "#0096ff",
-                height: "20px",
-                width: "20px",
-                borderRadius: "100%",
-              }}
-            />
-            Fade In
-          </div>
-          <div className="flex-gap">
-            <div
-              style={{
-                backgroundColor: "#ffaa00",
-                height: "20px",
-                width: "20px",
-                borderRadius: "100%",
-              }}
-            />
-            Fade Out
-          </div>
-          <p style={{ textAlign: "start", fontSize: "small" }}>
-            Note: Fade In / Out are nice for smoothing out sounds
-          </p>
-
-          <div className="seperator" />
-
-          <div className="flex-gap">
-            Volume:
-            <VolumeSlider value={0.4} onChange={() => {}} showValue={false} />
-          </div>
-
-          <div className="seperator" />
-
-          <p style={{ textAlign: "start" }}>
-            Use the mouse scroll wheel to zoom in and drag within the graph to
-            pan around the sound
-          </p>
-        </div>
-      </Modal>
-
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            gap: "10px",
-            justifyContent: "space-between",
-            alignItems: "center",
-            width: "100%",
-          }}
-        >
-          <div className="flex-gap">
-            {audioBufferRef.current && (
-              <>
-                <span>TRIMMED: {(endTime - startTime).toFixed(2)}s</span>
-                <span>TOTAL: {getDuration().toFixed(2)}s</span>
-              </>
-            )}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              gap: 8,
-              marginTop: 12,
-            }}
+    <div className={styles.clip}>
+      <div className={styles.toolbar}>
+        {nowPlaying ? (
+          <button className="ghost" onClick={stopSound}>
+            <SquareIcon className="icon fill sml" />
+            Stop
+          </button>
+        ) : (
+          <button
+            className="ghost"
+            disabled={!audioBuffer}
+            onClick={() => playSound({ ...sound, ...settings })}
           >
-            <button onClick={() => setHelper(true)}>
-              <QuestionIcon className="icon sml fill" data-tooltip="Help" />
-            </button>
-            <button onClick={() => playSound({ ...sound, ...settings })}>
-              <TriangeIcon
-                className="icon sml fill"
-                data-tooltip="Play Edited Preview"
-              />
-            </button>
-
-            <button onClick={stopSound}>
-              <SquareIcon
-                className="icon sml fill"
-                data-tooltip="Stop Edited Preview"
-              />
-            </button>
-          </div>
-        </div>
+            <TriangeIcon className="icon fill sml" />
+            Preview
+          </button>
+        )}
+        {audioBuffer && (
+          <span className={styles.length}>
+            <strong>{(endTime - startTime).toFixed(2)} s</strong>
+            <span className="muted">
+              {" "}
+              of {audioBuffer.duration.toFixed(2)} s
+            </span>
+          </span>
+        )}
+        <span className={`muted ${styles.hint}`}>
+          Scroll to zoom, drag to pan
+        </span>
       </div>
-      <div className="seperator" />
 
-      {!audioBufferRef.current ? (
-        <LoadingSpinner />
-      ) : (
-        <div
-          className="flex-gap"
-          style={{ justifyContent: "center", overflow: "auto" }}
-        >
-          <canvas
-            ref={canvasRef}
-            width={500}
-            height={150}
-            style={{
-              background: "#111",
-              touchAction: "none",
-              borderRadius: 8,
-            }}
-          />
+      <div className={styles.wave}>
+        {audioBuffer ? (
+          <canvas ref={canvasRef} className={styles.canvas} />
+        ) : (
+          <LoadingSpinner />
+        )}
+      </div>
 
-          <VolumeSlider
-            value={gain}
-            orientation="vertical"
-            height={140}
-            onChange={(val) =>
-              setSettings((p) => ({
-                ...p,
-                gain: val,
-              }))
-            }
-          />
+      {audioBuffer && (
+        <div className={styles.readout}>
+          <span>
+            <span className="muted">Start</span> {formatTime(startTime)}
+          </span>
+          <span>
+            <span className="muted">Fade in</span> {fadeIn.toFixed(2)} s
+          </span>
+          <span>
+            <span className="muted">Fade out</span> {fadeOut.toFixed(2)} s
+          </span>
+          <span>
+            <span className="muted">End</span> {formatTime(endTime)}
+          </span>
         </div>
       )}
+
+      <div className={styles.volume}>
+        <span>Volume</span>
+        <VolumeSlider
+          value={gain}
+          onChange={(val) => updateSettings({ ...settings, gain: val })}
+        />
+      </div>
     </div>
   );
 }

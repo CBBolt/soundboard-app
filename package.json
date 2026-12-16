@@ -1,28 +1,28 @@
 {
   "name": "soundboard",
   "private": true,
-  "version": "2.0.3",
+  "version": "2.2.0",
+  "description": "A soundboard with global hotkeys and an always-on-top controller overlay",
   "type": "module",
-  "main": "electron/main.js",
+  "main": "dist/main/electron/main.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "electron:dev": "cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
+    "build": "npm run build:renderer && npm run build:electron",
     "build:renderer": "vite build",
-    "dist": "npm run build:renderer && electron-builder"
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "electron:dev": "npm run build:electron && concurrently -k -n vite,app -c blue,green \"vite --port 5173 --strictPort\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "dist": "npm run build && electron-builder"
   },
   "dependencies": {
-    "@distube/ytdl-core": "^4.16.12",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@iconify-json/mdi": "^1.2.3",
     "@iconify/react": "^6.0.2",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "tone": "^15.1.22",
-    "tsx": "^4.21.0",
-    "url": "^0.11.4"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/howler": "^2.2.13",
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
@@ -30,7 +30,7 @@
     "concurrently": "^10.0.3",
     "cross-env": "^10.1.0",
     "electron": "^42.0.1",
-    "electron-builder": "^26.8.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
@@ -46,9 +46,9 @@
     "icon": "assets/icon",
     "files": [
       "dist/renderer/**/*",
-      "electron/**/*",
-      "package.json",
-      "resources/**/*"
+      "dist/main/**/*",
+      "assets/icon.png",
+      "package.json"
     ],
     "directories": {
       "output": "release"
@@ -57,10 +57,6 @@
       {
         "from": "resources/yt-dlp",
         "to": "yt-dlp"
-      },
-      {
-        "from": "resources/voicemeeter-bridge.exe",
-        "to": "voicemeeter-bridge.exe"
       }
     ]
   }
