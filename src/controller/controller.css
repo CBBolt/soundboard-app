@@ -1,19 +1,25 @@
 :root {
   --bg: none;
 
-  /* Shared overlay look: dark glass that reads over any game or app. */
-  --ov-surface: rgb(15 17 25 / 0.78);
+  /* Shared overlay look: see-through dark glass for the sound faces, and a
+     more solid shade for small text (labels, title bar) so it stays legible. */
+  --ov-surface: rgb(15 17 25 / 0.45);
+  --ov-solid: rgb(15 17 25 / 0.75);
   --ov-line: rgb(255 255 255 / 0.14);
   --ov-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
 }
 
+/* :root is listed so this beats index.css, which gives :root the app's
+   dark surface color. */
+:root,
 html,
 body,
 #root {
   width: 100%;
   height: 100%;
   margin: 0;
-  /* Fully transparent: empty space lets clicks through to the app below. */
+  /* Fully transparent: other windows show through, and empty space lets
+     clicks through to the app below. */
   background: transparent;
 }
 
@@ -98,7 +104,7 @@ button.ov-btn:hover {
   padding: 0 6px;
   border: 1px solid var(--ov-line);
   border-radius: 999px;
-  background: var(--ov-surface);
+  background: var(--ov-solid);
   box-shadow: var(--ov-shadow);
   color: white;
   overflow: hidden;
@@ -127,11 +133,21 @@ button.ov-btn:hover {
   min-width: 40px;
 }
 
+/* Brighter than the app's slider so it reads over any background. */
+.titlebar-size input::-webkit-slider-runnable-track {
+  background: rgb(255 255 255 / 0.55);
+}
+
+.titlebar-size input::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px white;
+}
+
 .titlebar-spacer {
   flex: 1;
 }
 
-/* Tall, thin overlay: controls on the first row, the size slider on a second. */
+/* Thin overlay: move + stop on the first row, size slider + close on the
+   second. The header inserts a .titlebar-break between them. */
 .titlebar.narrow {
   flex-wrap: wrap;
   height: auto;
@@ -140,31 +156,54 @@ button.ov-btn:hover {
   border-radius: 18px;
 }
 
-.titlebar.narrow .titlebar-size {
-  order: 1;
+.titlebar-break {
   flex-basis: 100%;
+  height: 0;
+}
+
+/* Line the stop button up above the close button. */
+.titlebar.narrow .titlebar-stop {
+  margin-left: auto;
 }
 
 .titlebar-close {
   margin-left: auto;
 }
 
-/* Bottom-right corner handle; resizing is done by the main process. */
+/* Bottom-right corner handle (a mirrored .left one sits bottom-left);
+   resizing is done by the main process. */
 .resize-grip {
   position: fixed;
   right: 0;
   bottom: 0;
   z-index: 10;
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   cursor: nwse-resize;
   touch-action: none;
-  background: linear-gradient(
-    135deg,
-    transparent 0 45%,
-    rgba(255, 255, 255, 0.7) 45% 52%,
-    transparent 52% 65%,
-    rgba(255, 255, 255, 0.7) 65% 72%,
-    transparent 72%
-  );
+  background:
+    /* the grip lines */
+    linear-gradient(
+      135deg,
+      transparent 0 52%,
+      rgb(255 255 255 / 0.85) 52% 57%,
+      transparent 57% 68%,
+      rgb(255 255 255 / 0.85) 68% 73%,
+      transparent 73%
+    ),
+    /* a corner triangle in the title bar's glass, edged like it, so the
+       grip shows up over light windows too */
+    linear-gradient(
+        135deg,
+        transparent 0 36%,
+        var(--ov-line) 36% 40%,
+        var(--ov-solid) 40%
+      );
+}
+
+.resize-grip.left {
+  right: auto;
+  left: 0;
+  cursor: nesw-resize;
+  transform: scaleX(-1);
 }

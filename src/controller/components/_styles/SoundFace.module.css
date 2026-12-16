@@ -49,7 +49,7 @@
   box-sizing: border-box;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--ov-surface);
+  background: var(--ov-solid);
   color: white;
   font-size: 11.5px;
   line-height: 1.35;

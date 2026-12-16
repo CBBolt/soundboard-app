@@ -52,8 +52,9 @@ export function trackClickThrough() {
 }
 
 /**
- * Pressing a `.grabber` handle moves the whole window, and the `.resize-grip`
- * resizes it, until the press ends. Double-clicking the grip resets the size.
+ * Pressing a `.grabber` handle moves the whole window, and a `.resize-grip`
+ * (bottom-right, or bottom-left with `.left`) resizes it, until the press
+ * ends. Double-clicking a grip resets the size.
  */
 export function trackWindowDrag() {
   document.addEventListener("dblclick", (e) => {
@@ -71,7 +72,11 @@ export function trackWindowDrag() {
     e.preventDefault();
     // Capture keeps pointerup coming even if the cursor outruns the window.
     handle.setPointerCapture(e.pointerId);
-    const mode = handle.classList.contains("resize-grip") ? "resize" : "move";
+    const mode = !handle.classList.contains("resize-grip")
+      ? "move"
+      : handle.classList.contains("left")
+        ? "resize-left"
+        : "resize";
     void window.electronAPI.startControllerDrag(mode);
 
     const stop = () => {

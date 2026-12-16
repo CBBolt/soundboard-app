@@ -87,7 +87,11 @@ export default function SideBar() {
       <div className={styles.spacer} />
 
       {open ? (
-        <section className={styles.card} aria-label="Overlay">
+        <section
+          className={styles.card}
+          aria-label="Overlay"
+          data-tour="overlay-card"
+        >
           <div className={styles.cardHead}>
             <span>Overlay</span>
             <span

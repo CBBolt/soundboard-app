@@ -67,7 +67,8 @@ export type BoardPatch = Partial<Omit<Board, "id">> & { id: number };
 export type NewTag = Omit<Tag, "id">;
 export type TagPatch = Partial<Omit<Tag, "id">> & { id: number };
 
-export type ControllerDragMode = "move" | "resize";
+/** "resize" drags the bottom-right corner, "resize-left" the bottom-left. */
+export type ControllerDragMode = "move" | "resize" | "resize-left";
 
 /** One sound currently playing. `key` changes on every new play (restarts animations). */
 export type NowPlaying = {

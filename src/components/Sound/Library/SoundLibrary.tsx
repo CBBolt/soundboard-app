@@ -66,7 +66,8 @@ export default function SoundLibrary({
         {full && (
           <HoverDropdown
             data-tour="add-sound-modal"
-            label={<PlusIcon className="icon fill" data-tour="add-sound" />}
+            triggerTour="add-sound"
+            label={<PlusIcon className="icon fill" />}
             items={[
               {
                 label: (

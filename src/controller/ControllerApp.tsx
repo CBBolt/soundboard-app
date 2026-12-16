@@ -90,6 +90,10 @@ export default function ControllerApp() {
       {renderBody()}
       <GlobalTooltip />
       <div
+        className="resize-grip left"
+        data-tooltip="Drag to resize, double-click to reset"
+      />
+      <div
         className="resize-grip"
         data-tooltip="Drag to resize, double-click to reset"
       />

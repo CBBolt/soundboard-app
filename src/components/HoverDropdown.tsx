@@ -12,6 +12,8 @@ type DropdownProps = {
   items: DropdownItem[];
   triggerClassName?: string; // Defaults to "primary"
   triggerTooltip?: string;
+  /** Tutorial target (data-tour) for the trigger button. */
+  triggerTour?: string;
   align?: "left" | "right"; // Which edge of the trigger the menu lines up with
 };
 
@@ -20,6 +22,7 @@ export default function Dropdown({
   items,
   triggerClassName = "primary",
   triggerTooltip,
+  triggerTour,
   align = "left",
   ...props
 }: DropdownProps) {
@@ -64,6 +67,7 @@ export default function Dropdown({
       <button
         className={triggerClassName}
         data-tooltip={triggerTooltip}
+        data-tour={triggerTour}
         aria-expanded={open}
         onClick={() => setOpen((p) => !p)}
       >

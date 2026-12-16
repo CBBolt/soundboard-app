@@ -86,6 +86,7 @@ export default function BoardManager() {
             className="primary"
             onClick={() => addBoard()}
             data-tooltip="New board"
+            data-tour="add-board"
             aria-label="New board"
           >
             <PlusIcon className="icon fill sml" />

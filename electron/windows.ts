@@ -125,8 +125,9 @@ export class ControllerWindow {
   }
 
   /**
-   * Moves ("move") or resizes from the bottom-right corner ("resize") the
-   * window with the cursor until stopDrag (the handle is released).
+   * Moves ("move") or resizes from the bottom-right ("resize") or bottom-left
+   * ("resize-left") corner the window with the cursor until stopDrag (the
+   * handle is released).
    */
   startDrag(mode: ControllerDragMode) {
     const win = this.win;
@@ -134,7 +135,7 @@ export class ControllerWindow {
     this.stopDrag();
 
     const start = screen.getCursorScreenPoint();
-    const { x, y } = win.getBounds();
+    const { x, y, width: startWidth } = win.getBounds();
     const startSize = this.intendedSize;
 
     // Native drag regions and resize borders don't work on a window that can't
@@ -149,6 +150,20 @@ export class ControllerWindow {
 
       if (mode === "move") {
         win.setBounds({ x: x + dx, y: y + dy, ...this.intendedSize });
+      } else if (mode === "resize-left") {
+        // Grows to the left: the right edge stays put.
+        const width = Math.max(MIN_CONTROLLER_SIZE.width, startSize.width - dx);
+        this.intendedSize = {
+          width,
+          height: Math.max(MIN_CONTROLLER_SIZE.height, startSize.height + dy),
+        };
+        win.setBounds({
+          // The real start width, so display-scaling rounding can't nudge
+          // the right edge.
+          x: x + startWidth - width,
+          y,
+          ...this.intendedSize,
+        });
       } else {
         this.intendedSize = {
           width: Math.max(MIN_CONTROLLER_SIZE.width, startSize.width + dx),

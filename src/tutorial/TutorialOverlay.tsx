@@ -5,7 +5,7 @@ import styles from "./_styles/Tutorial.module.css";
 
 export default function TutorialOverlay() {
   const state = useTutorial();
-  const { next, stop } = state;
+  const { next, prev, stop } = state;
 
   const flow = state.flows?.[state.currentFlowId];
   const step = flow?.steps?.[state.stepIndex];
@@ -44,7 +44,19 @@ export default function TutorialOverlay() {
 
     const gap = 12;
 
-    switch (step?.placement) {
+    // Flip to the other side when the preferred one has no room
+    // (e.g. a button at the bottom of the window).
+    const ROOM_Y = 140;
+    const ROOM_X = 320;
+    let placement = step?.placement ?? "bottom";
+    if (placement === "bottom" && rect.bottom + ROOM_Y > window.innerHeight)
+      placement = "top";
+    else if (placement === "top" && rect.top < ROOM_Y) placement = "bottom";
+    else if (placement === "right" && rect.right + ROOM_X > window.innerWidth)
+      placement = "left";
+    else if (placement === "left" && rect.left < ROOM_X) placement = "right";
+
+    switch (placement) {
       case "top":
         return {
           top: rect.top - gap,
@@ -88,7 +100,12 @@ export default function TutorialOverlay() {
     const maxAttempts = 120;
 
     const find = () => {
-      const el = document.querySelector(selector) as HTMLElement | null;
+      // First match that is actually shown: narrow layouts keep a hidden
+      // copy of some controls (e.g. the board list's New board button).
+      const el =
+        [...document.querySelectorAll<HTMLElement>(selector)].find(
+          (e) => e.getClientRects().length > 0,
+        ) ?? null;
 
       if (el) {
         setFound({ key: stepKey, el });
@@ -169,9 +186,14 @@ export default function TutorialOverlay() {
     return () => clearTimeout(timeout);
   }, [state.active, step, next]);
 
-  if (!state.active || !step) {
+  if (!state.active || !step || !flow) {
     return null;
   }
+
+  // A click-target step moves on when the highlighted item is clicked.
+  const waitingForClick = step.advance === "click-target" && hasTarget;
+  const isFirst = state.stepIndex === 0;
+  const isLast = state.stepIndex === flow.steps.length - 1;
 
   return (
     <div className={styles.overlay}>
@@ -189,20 +211,58 @@ export default function TutorialOverlay() {
         <div className={styles.dim} />
       )}
 
-      <div className={`${styles.tooltip} grid-gap`} style={tooltipStyle}>
+      <div className={styles.tooltip} style={tooltipStyle}>
+        <button
+          className={`ghost ${styles.close}`}
+          onClick={stop}
+          data-tooltip="Close tutorial"
+          aria-label="Close tutorial"
+        >
+          ×
+        </button>
+
         <p>{step.text}</p>
 
-        <div
-          className={`${styles.controls} flex-gap`}
-          style={{ justifyContent: "center" }}
-        >
-          <button onClick={stop}>Skip</button>
+        <div className={styles.controls}>
+          <button
+            className="ghost"
+            onClick={prev}
+            disabled={isFirst}
+            data-tooltip="Previous step"
+            aria-label="Previous step"
+          >
+            <Chevron dir="left" />
+          </button>
 
-          {(step.advance !== "click-target" || !hasTarget) && (
-            <button onClick={next}>Next</button>
+          {waitingForClick && (
+            <span className={styles.hint}>Click the highlighted item</span>
+          )}
+
+          {isLast ? (
+            <button className="primary" onClick={next}>
+              Done
+            </button>
+          ) : (
+            <button
+              className={waitingForClick ? "ghost" : "primary"}
+              onClick={next}
+              disabled={waitingForClick}
+              data-tooltip="Next step"
+              aria-label="Next step"
+            >
+              <Chevron dir="right" />
+            </button>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 24 24" className={styles.chevron} aria-hidden>
+      <path d={dir === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
+    </svg>
   );
 }

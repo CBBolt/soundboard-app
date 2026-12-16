@@ -12,13 +12,18 @@ type TutorialStore = {
   startFlow: (flows: Record<string, TutorialFlow>, startFlowId: string) => void;
   goToFlow: (flowId: string) => void;
   next: () => void;
+  prev: () => void;
   stop: () => void;
 };
 
 // Skips steps whose conditions say they don't apply right now
 // (e.g. "open the sidebar" when it is already open).
-function findNextStepIndex(steps: TutorialStep[], startIndex: number) {
-  for (let i = startIndex; i < steps.length; i++) {
+function findStepIndex(
+  steps: TutorialStep[],
+  startIndex: number,
+  dir: 1 | -1 = 1,
+) {
+  for (let i = startIndex; i >= 0 && i < steps.length; i += dir) {
     const step = steps[i];
     if (!step.condition || evaluateCondition(step.condition)) return i;
   }
@@ -38,13 +43,22 @@ export const useTutorial = create<TutorialStore>()((set, get) => ({
 
   next: () => {
     const { flows, currentFlowId, stepIndex, stop } = get();
-    const nextIndex = findNextStepIndex(
-      flows[currentFlowId].steps,
-      stepIndex + 1,
-    );
+    const nextIndex = findStepIndex(flows[currentFlowId].steps, stepIndex + 1);
 
     if (nextIndex === -1) stop();
     else set({ stepIndex: nextIndex });
+  },
+
+  // Back to the previous step that still applies; stays put on the first.
+  prev: () => {
+    const { flows, currentFlowId, stepIndex } = get();
+    const prevIndex = findStepIndex(
+      flows[currentFlowId].steps,
+      stepIndex - 1,
+      -1,
+    );
+
+    if (prevIndex !== -1) set({ stepIndex: prevIndex });
   },
 
   stop: () => set({ active: false, stepIndex: 0 }),

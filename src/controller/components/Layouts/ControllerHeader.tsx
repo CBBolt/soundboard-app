@@ -23,7 +23,7 @@ type ControllerHeaderProps = {
 
 // Below this width the header drops its "Size" label so it stays on one row.
 const COMPACT_WIDTH = 320;
-// Below this width (a tall, thin overlay) the size slider gets its own row.
+// Below this width the header splits into two rows: move + stop, then size + close.
 const NARROW_WIDTH = 180;
 
 /** The overlay's title bar: move handle, stop, size slider, close. */
@@ -49,7 +49,7 @@ export default function ControllerHeader({
 
       {stop && (
         <button
-          className="ov-btn"
+          className="ov-btn titlebar-stop"
           onClick={() => window.electronAPI.stopAll()}
           data-tooltip={
             settings.stopHotkey
@@ -61,6 +61,8 @@ export default function ControllerHeader({
           <StopGlyph />
         </button>
       )}
+
+      {narrow && size && <div className="titlebar-break" />}
 
       {size ? (
         <label className="titlebar-size">

@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 
 import WarningIcon from "../../icons/WarningIcon";
 import styles from "../../styles/Modal.module.css";
-import { useTutorial } from "../../tutorial/tutorialStore";
 
 type Props = {
   isOpen: boolean;
@@ -25,20 +24,7 @@ export default function Modal({
   footer,
   children,
 }: Props) {
-  const state = useTutorial();
-
-  const flow = state.flows[state.currentFlowId];
-  let canClose = false;
-
-  if (flow) {
-    const currentStep = flow.steps[state.stepIndex];
-    const previousStep = flow.steps[state.stepIndex - 1];
-
-    canClose = Boolean(currentStep?.closeModal || previousStep?.closeModal);
-  }
-
-  const isTutorialLocked = state.active && !canClose;
-  const blocked = !!locked?.lockedCondition || isTutorialLocked;
+  const blocked = !!locked?.lockedCondition;
 
   const tryClose = () => {
     if (!blocked) onClose();

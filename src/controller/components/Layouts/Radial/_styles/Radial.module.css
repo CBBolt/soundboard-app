@@ -68,7 +68,7 @@
   gap: 6px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: var(--ov-surface);
+  background: var(--ov-solid);
   transform: translateX(-50%);
 }
 
